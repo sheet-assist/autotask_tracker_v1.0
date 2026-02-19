@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Profile - {{ user.get_full_name_or_username }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0"><i class="bi bi-person"></i> User Profile</h4>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <strong>Username:</strong>
+                        <p>{{ user.username }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Email:</strong>
+                        <p>{{ user.email }}</p>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <strong>First Name:</strong>
+                        <p>{{ user.first_name|default:"-" }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Last Name:</strong>
+                        <p>{{ user.last_name|default:"-" }}</p>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <strong>Role:</strong>
+                        <p><span class="badge bg-primary">{{ user.get_role_display }}</span></p>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Hourly Rate:</strong>
+                        <p>${{ user.hourly_rate }}</p>
+                    </div>
+                </div>
+
+                {% if user.team_lead %}
+                <div class="row mb-3">
+                    <div class="col-md-12">
+                        <strong>Team Lead:</strong>
+                        <p>{{ user.team_lead.get_full_name_or_username }}</p>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

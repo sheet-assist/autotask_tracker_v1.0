@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m venv:*)",
+      "Bash(python manage.py startapp:*)",
+      "Bash(dir /b)",
+      "Bash(python manage.py makemigrations:*)",
+      "Bash(python manage.py migrate:*)",
+      "Bash(python manage.py shell -c \"from apps.accounts.models import User; u = User.objects.get\\(username=''admin''\\); u.set_password\\(''admin123''\\); u.role=''ADMIN''; u.first_name=''System''; u.last_name=''Administrator''; u.hourly_rate=0; u.save\\(\\); print\\(''Admin password set to: admin123''\\)\")",
+      "Bash(python manage.py runserver:*)",
+      "Bash(ping:*)",
+      "Bash(.venvScriptsactivate)",
+      "Bash(python manage.py showmigrations:*)",
+      "Bash(timeout:*)",
+      "Bash(python manage.py test:*)",
+      "Bash(.venv/Scripts/python.exe:*)"
+    ]
+  }
+}

@@ -1,0 +1,248 @@
+{% extends 'base.html' %}
+
+{% block title %}Projects - Autotask Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="bi bi-folder"></i> Projects</h2>
+    </div>
+    <div class="col-md-4 text-end">
+        {% if user.is_admin %}
+        <a href="{% url 'projects:project_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> New Project
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{% if filtered_user %}
+<div class="alert alert-info alert-dismissible fade show" role="alert">
+    <i class="bi bi-funnel-fill"></i> <strong>Filtered by User:</strong> {{ filtered_user.get_full_name_or_username }}
+    <a href="{% url 'projects:project_list' %}" class="btn btn-sm btn-outline-secondary ms-3">
+        <i class="bi bi-x-circle"></i> Clear Filter
+    </a>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+<!-- Search and Filter -->
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-5">
+                <input type="text" name="search" class="form-control" placeholder="Search projects..." value="{{ request.GET.search }}">
+            </div>
+            <div class="col-md-5">
+                <select name="status" class="form-select">
+                    <option value="">All Status</option>
+                    <option value="ACTIVE" {% if request.GET.status == 'ACTIVE' %}selected{% endif %}>Active</option>
+                    <option value="ON_HOLD" {% if request.GET.status == 'ON_HOLD' %}selected{% endif %}>On Hold</option>
+                    <option value="COMPLETED" {% if request.GET.status == 'COMPLETED' %}selected{% endif %}>Completed</option>
+                    <option value="CANCELLED" {% if request.GET.status == 'CANCELLED' %}selected{% endif %}>Cancelled</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-secondary w-100">
+                    <i class="bi bi-search"></i> Search
+                </button>
+            </div>
+            <div class="col-12">
+                <div class="d-flex flex-wrap gap-1">
+                    <button type="submit" name="work_status" value="" class="btn btn-sm btn-outline-secondary">
+                        All Work Status
+                    </button>
+                    {% for value, label in work_status_choices %}
+                        <button type="submit" name="work_status" value="{{ value }}" class="btn btn-sm btn-outline-primary">
+                            {{ label }}
+                        </button>
+                    {% endfor %}
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Projects List -->
+<div class="row">
+    {% if projects %}
+        {% for project in projects %}
+        <div class="col-md-6 col-lg-3 mb-3">
+            <div class="card h-100">
+                <div class="card-header">
+                    <div class="d-flex flex-wrap align-items-center gap-1">
+                        <h6 class="mb-0 flex-grow-1 project-title-wrap">
+                            <a href="{% url 'projects:project_detail' project.pk %}" class="project-title-truncate">
+                                {{ project.client.name|default:"Client" }} - {{ project.name }}
+                            </a>
+                        </h6>
+                    </div>
+                </div>
+                <div class="card-body py-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2 small mb-1">
+                        <span>Client: {{ project.client.name|default:"-" }}</span>
+                        <span class="badge {% if project.priority == 'ESCALATED' %}bg-danger{% elif project.priority == 'URGENT' %}bg-warning text-dark{% elif project.priority == 'MODERATE' %}bg-info{% else %}bg-secondary{% endif %}">
+                            {{ project.get_priority_display }}
+                        </span>
+                        {% if project.due_date and project.get_due_status_label %}
+                        <span class="badge bg-{{ project.get_due_status_class }}">
+                            {% if project.get_due_status_class == 'danger' %}Overdue{% else %}{{ project.get_due_status_label }}{% endif %}
+                        </span>
+                        {% endif %}
+                        <span>Due: {% if project.due_date %}{{ project.due_date|date:"M d, Y" }}{% else %}-{% endif %}</span>
+                    </div>
+
+                    <dl class="row small mb-0">
+                        <dt class="col-sm-6">Status:</dt>
+                        <dd class="col-sm-6">{{ project.get_status_display }}</dd>
+
+                        <dt class="col-sm-6">Work Status:</dt>
+                        <dd class="col-sm-6">
+                            {% if user.is_admin or user.is_team_lead or user in project.assigned_freelancers.all %}
+                                <form method="post" action="{% url 'projects:project_update_status' project.pk %}" class="d-flex flex-wrap gap-1 align-items-center work-status-form">
+                                    {% csrf_token %}
+                                    <select name="work_status" class="form-select form-select-sm work-status-select" aria-label="Work status">
+                                        {% for value, label in work_status_choices %}
+                                            <option value="{{ value }}" {% if project.work_status == value %}selected{% endif %}>
+                                                {{ label }}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </form>
+                            {% else %}
+                                <span class="badge {% if project.work_status == 'PENDING' %}bg-secondary{% elif project.work_status == 'WORKING' %}bg-primary{% elif project.work_status == 'REVIEW' %}bg-info{% elif project.work_status == 'CLIENT_PENDING' %}bg-warning text-dark{% elif project.work_status == 'LEAD_PENDING' %}bg-warning text-dark{% elif project.work_status == 'DONE' %}bg-success{% else %}bg-danger{% endif %}">
+                                    {{ project.get_work_status_display }}
+                                </span>
+                            {% endif %}
+                        </dd>
+
+                        <dt class="col-sm-6">Budget:</dt>
+                        <dd class="col-sm-6">${{ project.budget_amount|floatformat:2 }}</dd>
+
+                        <dt class="col-sm-6">Hours:</dt>
+                        <dd class="col-sm-6">{{ project.get_hours_used|floatformat:1 }} / {{ project.budget_hours|floatformat:1 }}</dd>
+
+                        {% if user.is_admin %}
+                        <dt class="col-sm-6">Billing:</dt>
+                        <dd class="col-sm-6">${{ project.get_budget_used|floatformat:2 }}</dd>
+                        {% endif %}
+                    </dl>
+
+                    <p class="text-muted small mt-1 mb-0">
+                        {{ project.description|default:"-"|truncatewords:18 }}
+                    </p>
+
+                    {% if project.assigned_freelancers.all %}
+                    {% with primary=project.primary_freelancer %}
+                    <div class="d-flex flex-wrap gap-1 mt-2">
+                        {% if primary %}
+                        <span class="badge bg-warning text-dark">
+                            {{ primary.get_full_name_or_username }}
+                        </span>
+                        {% endif %}
+                        {% for freelancer in project.assigned_freelancers.all %}
+                            {% if not primary or freelancer.id != primary.id %}
+                            <span class="badge bg-info">
+                                {{ freelancer.get_full_name_or_username }}
+                            </span>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endwith %}
+                    {% endif %}
+                </div>
+                <div class="card-footer bg-transparent py-2">
+                    <a href="{% url 'projects:project_detail' project.pk %}" class="btn btn-sm btn-outline-primary" aria-label="View details" title="View details">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                    {% if project.docs_folder %}
+                    <a href="{{ project.docs_folder }}" class="btn btn-sm btn-outline-info me-1" target="_blank" rel="noopener" aria-label="Docs" title="Docs">
+                        <i class="bi bi-folder2-open"></i>
+                    </a>
+                    {% endif %}
+                    {% if project.delivery_folder %}
+                    <a href="{{ project.delivery_folder }}" class="btn btn-sm btn-outline-success" target="_blank" rel="noopener" aria-label="Delivery" title="Delivery">
+                        <i class="bi bi-box-seam"></i>
+                    </a>
+                    {% endif %}
+                    {% if user.is_admin or user.is_team_lead %}
+                    <a href="{% url 'projects:project_update' project.pk %}" class="btn btn-sm btn-outline-secondary" aria-label="Edit" title="Edit">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- Pagination -->
+        {% if is_paginated %}
+        <div class="col-12">
+            <nav>
+                <ul class="pagination justify-content-center">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page=1">First</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                    </li>
+                    {% endif %}
+
+                    <li class="page-item active">
+                        <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                    </li>
+
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">Last</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    {% else %}
+        <div class="col-12">
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle"></i> No projects found.
+                {% if user.is_admin %}
+                <a href="{% url 'projects:project_create' %}">Create your first project</a>
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<style>
+.project-title-truncate {
+    display: block;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.project-title-wrap {
+    min-width: 0;
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const selects = document.querySelectorAll('.work-status-select');
+    selects.forEach((select) => {
+        select.addEventListener('change', () => {
+            const form = select.closest('form');
+            if (form) {
+                form.submit();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

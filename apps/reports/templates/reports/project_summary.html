@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Project Budget Report - Autotask Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="bi bi-bar-chart"></i> Project Budget Report</h2>
+        <p class="text-muted">Budget utilization and variance analysis</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'reports:export_project_summary' %}?{{ request.GET.urlencode }}" class="btn btn-success">
+            <i class="bi bi-file-earmark-excel"></i> Export to Excel
+        </a>
+    </div>
+</div>
+
+<!-- Filters Card -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-funnel"></i> Filters</h5>
+    </div>
+    <div class="card-body">
+        <form method="get">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    {{ form.start_date.label_tag }}
+                    {{ form.start_date }}
+                </div>
+                <div class="col-md-3">
+                    {{ form.end_date.label_tag }}
+                    {{ form.end_date }}
+                </div>
+                <div class="col-md-3">
+                    {{ form.project.label_tag }}
+                    {{ form.project }}
+                </div>
+                <div class="col-md-3">
+                    {{ form.client.label_tag }}
+                    {{ form.client }}
+                </div>
+                <div class="col-md-3">
+                    {{ form.status.label_tag }}
+                    {{ form.status }}
+                </div>
+                <div class="col-md-9 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="bi bi-search"></i> Apply Filters
+                    </button>
+                    <a href="{% url 'reports:project_summary' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i> Clear
+                    </a>
+                    <button type="button" class="btn btn-outline-info" data-range="week">
+                        <i class="bi bi-calendar-week"></i> Current Week
+                    </button>
+                    <button type="button" class="btn btn-outline-info" data-range="month">
+                        <i class="bi bi-calendar3"></i> Current Month
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Stats -->
+<div class="row mb-3">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body text-center">
+                <h6 class="text-muted">Total Projects</h6>
+                <h3>{{ total_projects }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Results Table -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-folder"></i> Projects</h5>
+    </div>
+    <div class="card-body">
+        {% if projects_data %}
+        <div class="table-responsive d-none d-md-block">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Project</th>
+                        <th>Client</th>
+                        <th>Status</th>
+                        <th>Budget (Hours)</th>
+                        <th>Budget ($)</th>
+                        <th>Used (Hours)</th>
+                        <th>Used ($)</th>
+                        <th>Remaining (Hours)</th>
+                        <th>Remaining ($)</th>
+                        <th>Progress</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for data in projects_data %}
+                    <tr {% if data.is_over_budget %}class="table-danger"{% endif %}>
+                        <td>
+                            <a href="{% url 'projects:project_detail' data.project.pk %}">
+                                {{ data.project.name }}
+                            </a>
+                        </td>
+                        <td>{{ data.project.client.name }}</td>
+                        <td>
+                            {% if data.project.status == 'ACTIVE' %}
+                            <span class="badge bg-success">Active</span>
+                            {% elif data.project.status == 'ON_HOLD' %}
+                            <span class="badge bg-warning">On Hold</span>
+                            {% elif data.project.status == 'COMPLETED' %}
+                            <span class="badge bg-info">Completed</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Cancelled</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ data.project.budget_hours|floatformat:1 }}h</td>
+                        <td>${{ data.project.budget_amount|floatformat:2 }}</td>
+                        <td>{{ data.hours_used|floatformat:1 }}h</td>
+                        <td>${{ data.budget_used|floatformat:2 }}</td>
+                        <td>
+                            <span {% if data.hours_remaining < 0 %}class="text-danger fw-bold"{% endif %}>
+                                {{ data.hours_remaining|floatformat:1 }}h
+                            </span>
+                        </td>
+                        <td>
+                            <span {% if data.budget_remaining < 0 %}class="text-danger fw-bold"{% endif %}>
+                                ${{ data.budget_remaining|floatformat:2 }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="progress" style="height: 25px;">
+                                {% if data.budget_percentage <= 100 %}
+                                <div class="progress-bar {% if data.budget_percentage > 80 %}bg-warning{% else %}bg-success{% endif %}"
+                                     role="progressbar"
+                                     style="width: {{ data.budget_percentage }}%">
+                                    {{ data.budget_percentage|floatformat:0 }}%
+                                </div>
+                                {% else %}
+                                <div class="progress-bar bg-danger"
+                                     role="progressbar"
+                                     style="width: 100%">
+                                    {{ data.budget_percentage|floatformat:0 }}%
+                                </div>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="d-md-none">
+            {% for data in projects_data %}
+            <div class="card mb-3 {% if data.is_over_budget %}border-danger{% endif %}">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="fw-bold">{{ data.project.name }}</div>
+                            <div class="text-muted small">{{ data.project.client.name }}</div>
+                        </div>
+                        <div>
+                            {% if data.project.status == 'ACTIVE' %}
+                            <span class="badge bg-success">Active</span>
+                            {% elif data.project.status == 'ON_HOLD' %}
+                            <span class="badge bg-warning text-dark">On Hold</span>
+                            {% elif data.project.status == 'COMPLETED' %}
+                            <span class="badge bg-info">Completed</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Cancelled</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <span class="badge bg-light text-dark">Budget {{ data.project.budget_hours|floatformat:1 }}h</span>
+                        <span class="badge bg-light text-dark">${{ data.project.budget_amount|floatformat:2 }}</span>
+                        <span class="badge bg-secondary">Used {{ data.hours_used|floatformat:1 }}h</span>
+                        <span class="badge bg-light text-dark">${{ data.budget_used|floatformat:2 }}</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <span class="badge {% if data.hours_remaining < 0 %}bg-danger{% else %}bg-light text-dark{% endif %}">
+                            Remaining {{ data.hours_remaining|floatformat:1 }}h
+                        </span>
+                        <span class="badge {% if data.budget_remaining < 0 %}bg-danger{% else %}bg-light text-dark{% endif %}">
+                            ${{ data.budget_remaining|floatformat:2 }}
+                        </span>
+                    </div>
+                    <div class="mt-3">
+                        <div class="progress" style="height: 18px;">
+                            {% if data.budget_percentage <= 100 %}
+                            <div class="progress-bar {% if data.budget_percentage > 80 %}bg-warning{% else %}bg-success{% endif %}"
+                                 role="progressbar"
+                                 style="width: {{ data.budget_percentage }}%">
+                                {{ data.budget_percentage|floatformat:0 }}%
+                            </div>
+                            {% else %}
+                            <div class="progress-bar bg-danger"
+                                 role="progressbar"
+                                 style="width: 100%">
+                                {{ data.budget_percentage|floatformat:0 }}%
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Legend -->
+        <div class="mt-3">
+            <small class="text-muted">
+                <span class="badge bg-success">Green</span> = Under 80% budget |
+                <span class="badge bg-warning text-dark">Yellow</span> = 80-100% budget |
+                <span class="badge bg-danger">Red</span> = Over budget
+            </small>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No projects found matching your filters.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const startInput = document.getElementById('id_start_date');
+    const endInput = document.getElementById('id_end_date');
+    const buttons = document.querySelectorAll('[data-range]');
+
+    if (!startInput || !endInput) {
+        return;
+    }
+
+    function formatDate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function setWeekRange() {
+        const today = new Date();
+        const day = (today.getDay() + 6) % 7;
+        const start = new Date(today);
+        start.setDate(today.getDate() - day);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        startInput.value = formatDate(start);
+        endInput.value = formatDate(end);
+    }
+
+    function setMonthRange() {
+        const today = new Date();
+        const start = new Date(today.getFullYear(), today.getMonth(), 1);
+        const end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        startInput.value = formatDate(start);
+        endInput.value = formatDate(end);
+    }
+
+    buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+            if (button.dataset.range === 'week') {
+                setWeekRange();
+            }
+            if (button.dataset.range === 'month') {
+                setMonthRange();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

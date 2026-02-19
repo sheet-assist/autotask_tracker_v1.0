@@ -1,0 +1,266 @@
+{% extends 'base.html' %}
+
+{% block title %}Time Entries - Autotask Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2>
+            <i class="bi bi-clock-history"></i>
+            {% if filtered_user %}
+                {{ filtered_user.get_full_name_or_username }}'s Time Entries
+            {% else %}
+                {% if user.is_admin or user.is_team_lead %}
+                    Time Entries
+                {% else %}
+                    My Time Entries
+                {% endif %}
+            {% endif %}
+        </h2>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'timetracker:timeentry_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> New Time Entry
+        </a>
+    </div>
+</div>
+
+{% if filtered_user %}
+<div class="alert alert-info alert-dismissible fade show" role="alert">
+    <i class="bi bi-funnel-fill"></i> <strong>Viewing Timesheet:</strong> {{ filtered_user.get_full_name_or_username }}
+    <span class="badge bg-primary ms-2">{{ filtered_user.get_role_display }}</span>
+    <a href="{% url 'timetracker:timeentry_list' %}" class="btn btn-sm btn-outline-secondary ms-3">
+        <i class="bi bi-x-circle"></i> Clear Filter
+    </a>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+<!-- Filters -->
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <select name="status" class="form-select">
+                    <option value="">All Status</option>
+                    <option value="DRAFT" {% if selected_filters.status == 'DRAFT' %}selected{% endif %}>Draft</option>
+                    <option value="SUBMITTED" {% if selected_filters.status == 'SUBMITTED' %}selected{% endif %}>Submitted</option>
+                    <option value="APPROVED" {% if selected_filters.status == 'APPROVED' %}selected{% endif %}>Approved</option>
+                    <option value="REJECTED" {% if selected_filters.status == 'REJECTED' %}selected{% endif %}>Rejected</option>
+                </select>
+            </div>
+            {% if user.is_admin or user.is_team_lead %}
+            <div class="col-md-3">
+                <select name="user" class="form-select">
+                    <option value="">All Users</option>
+                    {% for u in user_choices %}
+                    <option value="{{ u.pk }}" {% if selected_filters.user == u.pk|stringformat:"s" %}selected{% endif %}>
+                        {{ u.get_full_name_or_username }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="col-md-3">
+                <select name="project" class="form-select">
+                    <option value="">All Projects</option>
+                    {% for p in project_choices %}
+                    <option value="{{ p.pk }}" {% if selected_filters.project == p.pk|stringformat:"s" %}selected{% endif %}>
+                        {{ p.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="month" class="form-select">
+                    <option value="">All Months</option>
+                    <option value="1" {% if selected_filters.month == '1' %}selected{% endif %}>Jan</option>
+                    <option value="2" {% if selected_filters.month == '2' %}selected{% endif %}>Feb</option>
+                    <option value="3" {% if selected_filters.month == '3' %}selected{% endif %}>Mar</option>
+                    <option value="4" {% if selected_filters.month == '4' %}selected{% endif %}>Apr</option>
+                    <option value="5" {% if selected_filters.month == '5' %}selected{% endif %}>May</option>
+                    <option value="6" {% if selected_filters.month == '6' %}selected{% endif %}>Jun</option>
+                    <option value="7" {% if selected_filters.month == '7' %}selected{% endif %}>Jul</option>
+                    <option value="8" {% if selected_filters.month == '8' %}selected{% endif %}>Aug</option>
+                    <option value="9" {% if selected_filters.month == '9' %}selected{% endif %}>Sep</option>
+                    <option value="10" {% if selected_filters.month == '10' %}selected{% endif %}>Oct</option>
+                    <option value="11" {% if selected_filters.month == '11' %}selected{% endif %}>Nov</option>
+                    <option value="12" {% if selected_filters.month == '12' %}selected{% endif %}>Dec</option>
+                </select>
+            </div>
+            <div class="col-md-1">
+                <input
+                    type="number"
+                    name="year"
+                    class="form-control"
+                    min="2000"
+                    max="2100"
+                    value="{% if selected_filters.year %}{{ selected_filters.year }}{% else %}{{ current_year }}{% endif %}"
+                >
+            </div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-secondary w-100">
+                    <i class="bi bi-funnel"></i> Filter
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Time Entries Table -->
+<div class="card">
+    <div class="card-body">
+        {% if time_entries %}
+        <div class="table-responsive d-none d-md-block">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        {% if user.is_admin or user.is_team_lead %}
+                        <th>User</th>
+                        {% endif %}
+                        <th>Project</th>
+                        <th>Hours</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in time_entries %}
+                    <tr>
+                        <td>{{ entry.date|date:"M d, Y" }}</td>
+                        {% if user.is_admin or user.is_team_lead %}
+                        <td>{{ entry.user.get_full_name_or_username }}</td>
+                        {% endif %}
+                        <td>
+                            <a href="{% url 'projects:project_detail' entry.project.pk %}">
+                                {{ entry.project.name }}
+                            </a>
+                        </td>
+                        <td>{{ entry.hours|floatformat:1 }}h</td>
+                        <td>${{ entry.billable_amount|floatformat:2 }}</td>
+                        <td>
+                            {% if entry.status == 'DRAFT' %}
+                            <span class="badge bg-draft">Draft</span>
+                            {% elif entry.status == 'SUBMITTED' %}
+                            <span class="badge bg-submitted">Submitted</span>
+                            {% elif entry.status == 'APPROVED' %}
+                            <span class="badge bg-approved">Approved</span>
+                            {% else %}
+                            <span class="badge bg-rejected">Rejected</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'timetracker:timeentry_detail' entry.pk %}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye"></i> View
+                            </a>
+                            {% if user.is_admin or entry.user == user and entry.status != 'APPROVED' %}
+                            <a href="{% url 'timetracker:timeentry_update' entry.pk %}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-pencil"></i> Edit
+                            </a>
+                            {% endif %}
+                            {% if user.is_admin %}
+                            <form method="post" action="{% url 'timetracker:timeentry_deactivate' entry.pk %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash"></i> Remove
+                                </button>
+                            </form>
+                            {% endif %}
+                            {% if entry.status == 'DRAFT' and entry.user == user %}
+                            <form method="post" action="{% url 'timetracker:timeentry_submit' entry.pk %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                    <i class="bi bi-send"></i> Submit
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="d-md-none">
+            {% for entry in time_entries %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="fw-bold">{{ entry.project.name }}</div>
+                            <div class="text-muted small">{{ entry.date|date:"M d, Y" }}</div>
+                        </div>
+                        <span class="badge bg-secondary">{{ entry.hours|floatformat:1 }}h</span>
+                    </div>
+                    {% if user.is_admin or user.is_team_lead %}
+                    <div class="small text-muted mt-1">{{ entry.user.get_full_name_or_username }}</div>
+                    {% endif %}
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        {% if entry.status == 'DRAFT' %}
+                        <span class="badge bg-draft">Draft</span>
+                        {% elif entry.status == 'SUBMITTED' %}
+                        <span class="badge bg-submitted">Submitted</span>
+                        {% elif entry.status == 'APPROVED' %}
+                        <span class="badge bg-approved">Approved</span>
+                        {% else %}
+                        <span class="badge bg-rejected">Rejected</span>
+                        {% endif %}
+                        <span class="badge bg-light text-dark">${{ entry.billable_amount|floatformat:2 }}</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <a href="{% url 'timetracker:timeentry_detail' entry.pk %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-eye"></i> View
+                        </a>
+                        {% if user.is_admin or entry.user == user and entry.status != 'APPROVED' %}
+                        <a href="{% url 'timetracker:timeentry_update' entry.pk %}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-pencil"></i> Edit
+                        </a>
+                        {% endif %}
+                        {% if user.is_admin %}
+                        <form method="post" action="{% url 'timetracker:timeentry_deactivate' entry.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-trash"></i> Remove
+                            </button>
+                        </form>
+                        {% endif %}
+                        {% if entry.status == 'DRAFT' and entry.user == user %}
+                        <form method="post" action="{% url 'timetracker:timeentry_submit' entry.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-success">
+                                <i class="bi bi-send"></i> Submit
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if is_paginated %}
+        <nav>
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page=1">First</a></li>
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>
+                {% endif %}
+                <li class="page-item active"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                {% if page_obj.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">Last</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No time entries found.
+            <a href="{% url 'timetracker:timeentry_create' %}">Create your first time entry</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

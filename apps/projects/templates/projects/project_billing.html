@@ -1,0 +1,393 @@
+{% extends 'base.html' %}
+
+{% block title %}Project Billing - Autotask Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="bi bi-cash-coin"></i> Project Billing</h2>
+        <p class="text-muted mb-0">Admin billing overview by project.</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'projects:project_billing_export' %}?{{ request.GET.urlencode }}" class="btn btn-success">
+            <i class="bi bi-file-earmark-excel"></i> Export to Excel
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card compact">
+            <div class="card-body">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <h6 class="text-muted mb-1">This Week</h6>
+                        <h3 class="mb-0">${{ week_total|floatformat:2 }}</h3>
+                        <div class="small text-muted">{{ week_start|date:"M d" }} - {{ today|date:"M d, Y" }}</div>
+                    </div>
+                    <i class="bi bi-calendar-week stat-icon text-primary"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card compact">
+            <div class="card-body">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <h6 class="text-muted mb-1">This Month</h6>
+                        <h3 class="mb-0">${{ month_total|floatformat:2 }}</h3>
+                        <div class="small text-muted">{{ month_start|date:"M d" }} - {{ today|date:"M d, Y" }}</div>
+                    </div>
+                    <i class="bi bi-calendar3 stat-icon text-success"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card compact">
+            <div class="card-body">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <h6 class="text-muted mb-1">Filtered Total</h6>
+                        <h3 class="mb-0">${{ filtered_total|floatformat:2 }}</h3>
+                        <div class="small text-muted">Based on current filters</div>
+                    </div>
+                    <i class="bi bi-cash-stack stat-icon text-warning"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="start_date">Start Date</label>
+                <input type="date" class="form-control form-control-sm" id="start_date" name="start_date"
+                       value="{% if selected_start_date %}{{ selected_start_date|date:'Y-m-d' }}{% endif %}">
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="end_date">End Date</label>
+                <input type="date" class="form-control form-control-sm" id="end_date" name="end_date"
+                       value="{% if selected_end_date %}{{ selected_end_date|date:'Y-m-d' }}{% endif %}">
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label class="form-label d-none d-lg-block">Quick Range</label>
+                <div class="d-flex flex-wrap gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-info" data-range="week">
+                        <i class="bi bi-calendar-week"></i> Current Week
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-info" data-range="month">
+                        <i class="bi bi-calendar3"></i> Current Month
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="client">Client</label>
+                <select class="form-select form-select-sm" id="client" name="client">
+                    <option value="">All Clients</option>
+                    {% for client in clients %}
+                        <option value="{{ client.id }}" {% if client.id|stringformat:"s" == selected_client %}selected{% endif %}>
+                            {{ client.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary flex-fill">
+                        <i class="bi bi-filter"></i> Apply
+                    </button>
+                    <a href="{% url 'projects:project_billing' %}" class="btn btn-sm btn-outline-secondary flex-fill">
+                        <i class="bi bi-x-circle"></i> Clear
+                    </a>
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="d-flex flex-wrap align-items-center gap-2" id="status">
+                    <span class="small text-muted me-1">Status:</span>
+                    <input type="radio" class="btn-check" name="status" id="status_active" value="ACTIVE" autocomplete="off" {% if selected_status == 'ACTIVE' %}checked{% endif %}>
+                    <label class="btn btn-sm btn-outline-primary" for="status_active">Active</label>
+
+                    <input type="radio" class="btn-check" name="status" id="status_on_hold" value="ON_HOLD" autocomplete="off" {% if selected_status == 'ON_HOLD' %}checked{% endif %}>
+                    <label class="btn btn-sm btn-outline-primary" for="status_on_hold">On Hold</label>
+
+                    <input type="radio" class="btn-check" name="status" id="status_completed" value="COMPLETED" autocomplete="off" {% if selected_status == 'COMPLETED' %}checked{% endif %}>
+                    <label class="btn btn-sm btn-outline-primary" for="status_completed">Completed</label>
+
+                    <input type="radio" class="btn-check" name="status" id="status_cancelled" value="CANCELLED" autocomplete="off" {% if selected_status == 'CANCELLED' %}checked{% endif %}>
+                    <label class="btn btn-sm btn-outline-primary" for="status_cancelled">Cancelled</label>
+
+                    <input type="radio" class="btn-check" name="status" id="status_all" value="ALL" autocomplete="off" {% if selected_status == 'ALL' %}checked{% endif %}>
+                    <label class="btn btn-sm btn-outline-secondary" for="status_all">All</label>
+
+                    <span class="text-muted mx-1">|</span>
+
+                    <span class="small text-muted me-1">Work Status:</span>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-outline-secondary{% if not selected_work_statuses %} active{% endif %}"
+                        id="work_status_all"
+                    >
+                        All
+                    </button>
+                    {% for value, label in work_status_choices %}
+                        <input
+                            type="checkbox"
+                            class="btn-check"
+                            name="work_status"
+                            id="work_status_{{ value|lower }}"
+                            value="{{ value }}"
+                            autocomplete="off"
+                            {% if value in selected_work_statuses %}checked{% endif %}
+                        >
+                        <label class="btn btn-sm btn-outline-primary" for="work_status_{{ value|lower }}">
+                            {{ label }}
+                        </label>
+                    {% endfor %}
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if billing_projects %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-list-ul"></i> Project Billing List</h5>
+        <span class="small text-muted">{{ page_obj.paginator.count }} projects</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive d-none d-md-block">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Project</th>
+                        <th>Client</th>
+                        <th class="text-end">Hours Logged</th>
+                        <th class="text-end">Hourly Rate</th>
+                        <th class="text-end">Billing Amount</th>
+                        <th>Pricing</th>
+                        <th>Work Status</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in billing_projects %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'projects:project_detail' item.id %}">{{ item.name }}</a>
+                        </td>
+                        <td>{{ item.client_name }}</td>
+                        <td class="text-end">{{ item.hours_logged|floatformat:1 }}h</td>
+                        <td class="text-end">
+                            {% if item.uses_hourly_rate %}
+                                ${{ item.hourly_rate|floatformat:2 }}
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end"><strong>${{ item.billing_amount|floatformat:2 }}</strong></td>
+                        <td>
+                            {% if item.uses_hourly_rate %}
+                                <span class="badge bg-info">Hourly</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Budget</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.work_status_code == 'PENDING' %}
+                                <span class="badge bg-secondary">{{ item.work_status }}</span>
+                            {% elif item.work_status_code == 'WORKING' %}
+                                <span class="badge bg-primary">{{ item.work_status }}</span>
+                            {% elif item.work_status_code == 'REVIEW' %}
+                                <span class="badge bg-info">{{ item.work_status }}</span>
+                            {% elif item.work_status_code == 'CLIENT_PENDING' %}
+                                <span class="badge bg-warning text-dark">{{ item.work_status }}</span>
+                            {% elif item.work_status_code == 'LEAD_PENDING' %}
+                                <span class="badge bg-warning text-dark">{{ item.work_status }}</span>
+                            {% elif item.work_status_code == 'DONE' %}
+                                <span class="badge bg-success">{{ item.work_status }}</span>
+                            {% elif item.work_status_code == 'BLOCKED' %}
+                                <span class="badge bg-danger">{{ item.work_status }}</span>
+                            {% else %}
+                                <span class="badge bg-light text-dark border">{{ item.work_status|default:"-" }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.status_code == 'ACTIVE' %}
+                                <span class="badge bg-success">{{ item.status }}</span>
+                            {% elif item.status_code == 'ON_HOLD' %}
+                                <span class="badge bg-warning text-dark">{{ item.status }}</span>
+                            {% elif item.status_code == 'COMPLETED' %}
+                                <span class="badge bg-secondary">{{ item.status }}</span>
+                            {% elif item.status_code == 'CANCELLED' %}
+                                <span class="badge bg-danger">{{ item.status }}</span>
+                            {% else %}
+                                <span class="badge bg-light text-dark border">{{ item.status|default:"-" }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-md-none">
+            {% for item in billing_projects %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="mb-1">
+                                <a href="{% url 'projects:project_detail' item.id %}">{{ item.name }}</a>
+                            </h6>
+                            <div class="small text-muted">{{ item.client_name }}</div>
+                        </div>
+                        <span class="badge bg-light text-dark border">${{ item.billing_amount|floatformat:2 }}</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 small mt-2">
+                        <span class="badge bg-secondary">{{ item.hours_logged|floatformat:1 }}h</span>
+                        {% if item.uses_hourly_rate %}
+                            <span class="badge bg-info">@ ${{ item.hourly_rate|floatformat:2 }}</span>
+                            <span class="badge bg-info">Hourly</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Budget</span>
+                        {% endif %}
+                        {% if item.work_status_code == 'PENDING' %}
+                            <span class="badge bg-secondary">{{ item.work_status }}</span>
+                        {% elif item.work_status_code == 'WORKING' %}
+                            <span class="badge bg-primary">{{ item.work_status }}</span>
+                        {% elif item.work_status_code == 'REVIEW' %}
+                            <span class="badge bg-info">{{ item.work_status }}</span>
+                        {% elif item.work_status_code == 'CLIENT_PENDING' %}
+                            <span class="badge bg-warning text-dark">{{ item.work_status }}</span>
+                        {% elif item.work_status_code == 'LEAD_PENDING' %}
+                            <span class="badge bg-warning text-dark">{{ item.work_status }}</span>
+                        {% elif item.work_status_code == 'DONE' %}
+                            <span class="badge bg-success">{{ item.work_status }}</span>
+                        {% elif item.work_status_code == 'BLOCKED' %}
+                            <span class="badge bg-danger">{{ item.work_status }}</span>
+                        {% else %}
+                            <span class="badge bg-light text-dark border">{{ item.work_status|default:"-" }}</span>
+                        {% endif %}
+                        {% if item.status_code == 'ACTIVE' %}
+                            <span class="badge bg-success">{{ item.status }}</span>
+                        {% elif item.status_code == 'ON_HOLD' %}
+                            <span class="badge bg-warning text-dark">{{ item.status }}</span>
+                        {% elif item.status_code == 'COMPLETED' %}
+                            <span class="badge bg-secondary">{{ item.status }}</span>
+                        {% elif item.status_code == 'CANCELLED' %}
+                            <span class="badge bg-danger">{{ item.status }}</span>
+                        {% else %}
+                            <span class="badge bg-light text-dark border">{{ item.status|default:"-" }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if is_paginated %}
+        <nav>
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1">First</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                </li>
+                {% endif %}
+
+                <li class="page-item active">
+                    <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                </li>
+
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">Last</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle"></i> No projects found.
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const startInput = document.getElementById('start_date');
+    const endInput = document.getElementById('end_date');
+    const buttons = document.querySelectorAll('[data-range]');
+    const workStatusAll = document.getElementById('work_status_all');
+    const workStatusInputs = document.querySelectorAll('input[name="work_status"]');
+
+    if (!startInput || !endInput) {
+        return;
+    }
+
+    function formatDate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function setWeekRange() {
+        const today = new Date();
+        const day = (today.getDay() + 6) % 7;
+        const start = new Date(today);
+        start.setDate(today.getDate() - day);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        startInput.value = formatDate(start);
+        endInput.value = formatDate(end);
+    }
+
+    function setMonthRange() {
+        const today = new Date();
+        const start = new Date(today.getFullYear(), today.getMonth(), 1);
+        const end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        startInput.value = formatDate(start);
+        endInput.value = formatDate(end);
+    }
+
+    buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+            if (button.dataset.range === 'week') {
+                setWeekRange();
+            }
+            if (button.dataset.range === 'month') {
+                setMonthRange();
+            }
+        });
+    });
+
+    if (workStatusAll) {
+        workStatusAll.addEventListener('click', () => {
+            workStatusInputs.forEach((input) => {
+                input.checked = false;
+            });
+
+            const form = workStatusAll.closest('form');
+            if (form) {
+                form.submit();
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

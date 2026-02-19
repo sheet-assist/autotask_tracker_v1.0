@@ -1,0 +1,21 @@
+# Core Django
+Django>=5.0,<6.0
+
+# Environment configuration
+python-decouple>=3.8
+
+# Database
+psycopg2-binary>=2.9.0  # PostgreSQL adapter for production
+
+# Forms and UI
+django-crispy-forms>=2.1
+crispy-bootstrap5>=2024.2
+
+# File handling and exports
+openpyxl>=3.1.0  # Excel export
+reportlab>=4.0.0  # PDF generation
+Pillow>=10.0.0   # Image processing
+
+# Production server
+gunicorn>=21.0.0  # WSGI HTTP Server
+whitenoise>=6.6.0  # Static file serving

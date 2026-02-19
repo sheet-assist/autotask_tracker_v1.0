@@ -1,0 +1,239 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Time Summary Report - Autotask Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="bi bi-graph-up"></i> Time Summary Report</h2>
+        <p class="text-muted">Detailed time entry report with filtering</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'reports:export_time_summary' %}?{{ request.GET.urlencode }}" class="btn btn-success">
+            <i class="bi bi-file-earmark-excel"></i> Export to Excel
+        </a>
+    </div>
+</div>
+
+<!-- Filters Card -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-funnel"></i> Filters</h5>
+    </div>
+    <div class="card-body">
+        <form method="get">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    {{ form.start_date.label_tag }}
+                    {{ form.start_date }}
+                </div>
+                <div class="col-md-3">
+                    {{ form.end_date.label_tag }}
+                    {{ form.end_date }}
+                </div>
+                <div class="col-md-2">
+                    {{ form.user.label_tag }}
+                    {{ form.user }}
+                </div>
+                <div class="col-md-2">
+                    {{ form.project.label_tag }}
+                    {{ form.project }}
+                </div>
+                <div class="col-md-2">
+                    {{ form.client.label_tag }}
+                    {{ form.client }}
+                </div>
+                <div class="col-md-2">
+                    {{ form.status.label_tag }}
+                    {{ form.status }}
+                </div>
+                <div class="col-md-10 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="bi bi-search"></i> Apply Filters
+                    </button>
+                    <a href="{% url 'reports:time_summary' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i> Clear
+                    </a>
+                    <button type="button" class="btn btn-outline-info" data-range="week">
+                        <i class="bi bi-calendar-week"></i> Current Week
+                    </button>
+                    <button type="button" class="btn btn-outline-info" data-range="month">
+                        <i class="bi bi-calendar3"></i> Current Month
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Stats -->
+<div class="row mb-3">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <h6 class="text-muted">Total Entries</h6>
+                <h3>{{ total_entries }}</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <h6 class="text-muted">Total Hours</h6>
+                <h3>{{ total_hours|floatformat:1 }}h</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <h6 class="text-muted">Total Amount</h6>
+                <h3>${{ total_amount|floatformat:2 }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Results Table -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-table"></i> Time Entries (showing {{ entries|length }} most recent)</h5>
+    </div>
+    <div class="card-body">
+        {% if entries %}
+        <div class="table-responsive d-none d-md-block">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>User</th>
+                        <th>Project</th>
+                        <th>Client</th>
+                        <th>Hours</th>
+                        <th>Rate</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in entries %}
+                    <tr>
+                        <td>{{ entry.date|date:"M d, Y" }}</td>
+                        <td>{{ entry.user.get_full_name_or_username }}</td>
+                        <td>
+                            <a href="{% url 'projects:project_detail' entry.project.pk %}">
+                                {{ entry.project.name }}
+                            </a>
+                        </td>
+                        <td>{{ entry.project.client.name }}</td>
+                        <td>{{ entry.hours|floatformat:1 }}h</td>
+                        <td>${{ entry.hourly_rate|floatformat:2 }}</td>
+                        <td><strong>${{ entry.billable_amount|floatformat:2 }}</strong></td>
+                        <td>
+                            {% if entry.status == 'DRAFT' %}
+                            <span class="badge bg-draft">Draft</span>
+                            {% elif entry.status == 'SUBMITTED' %}
+                            <span class="badge bg-submitted">Submitted</span>
+                            {% elif entry.status == 'APPROVED' %}
+                            <span class="badge bg-approved">Approved</span>
+                            {% else %}
+                            <span class="badge bg-rejected">Rejected</span>
+                            {% endif %}
+                        </td>
+                        <td><small>{{ entry.description|truncatewords:10 }}</small></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="d-md-none">
+            {% for entry in entries %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="fw-bold">{{ entry.project.name }}</div>
+                            <div class="text-muted small">{{ entry.date|date:"M d, Y" }} · {{ entry.project.client.name }}</div>
+                            <div class="small text-muted mt-1">{{ entry.user.get_full_name_or_username }}</div>
+                        </div>
+                        <span class="badge bg-secondary">{{ entry.hours|floatformat:1 }}h</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <span class="badge bg-light text-dark">Rate ${{ entry.hourly_rate|floatformat:2 }}</span>
+                        <span class="badge bg-light text-dark">${{ entry.billable_amount|floatformat:2 }}</span>
+                        {% if entry.status == 'DRAFT' %}
+                        <span class="badge bg-draft">Draft</span>
+                        {% elif entry.status == 'SUBMITTED' %}
+                        <span class="badge bg-submitted">Submitted</span>
+                        {% elif entry.status == 'APPROVED' %}
+                        <span class="badge bg-approved">Approved</span>
+                        {% else %}
+                        <span class="badge bg-rejected">Rejected</span>
+                        {% endif %}
+                    </div>
+                    <div class="small text-muted mt-2">{{ entry.description|truncatewords:10 }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No time entries found matching your filters.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const startInput = document.getElementById('id_start_date');
+    const endInput = document.getElementById('id_end_date');
+    const buttons = document.querySelectorAll('[data-range]');
+
+    if (!startInput || !endInput) {
+        return;
+    }
+
+    function formatDate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function setWeekRange() {
+        const today = new Date();
+        const day = (today.getDay() + 6) % 7;
+        const start = new Date(today);
+        start.setDate(today.getDate() - day);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        startInput.value = formatDate(start);
+        endInput.value = formatDate(end);
+    }
+
+    function setMonthRange() {
+        const today = new Date();
+        const start = new Date(today.getFullYear(), today.getMonth(), 1);
+        const end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        startInput.value = formatDate(start);
+        endInput.value = formatDate(end);
+    }
+
+    buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+            if (button.dataset.range === 'week') {
+                setWeekRange();
+            }
+            if (button.dataset.range === 'month') {
+                setMonthRange();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

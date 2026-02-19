@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ client.name }} - Clients{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'clients:client_list' %}">Clients</a></li>
+                <li class="breadcrumb-item active">{{ client.name }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="bi bi-building"></i> {{ client.name }}</h2>
+    </div>
+    <div class="col-md-4 text-end">
+        {% if user.is_admin %}
+        <a href="{% url 'clients:client_update' client.pk %}" class="btn btn-secondary">
+            <i class="bi bi-pencil"></i> Edit Client
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-info-circle"></i> Client Information</h5>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Company:</dt>
+                    <dd class="col-sm-8">{{ client.company|default:"-" }}</dd>
+
+                    <dt class="col-sm-4">Email:</dt>
+                    <dd class="col-sm-8">
+                        {% if client.email %}
+                        <a href="mailto:{{ client.email }}">{{ client.email }}</a>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-4">Phone:</dt>
+                    <dd class="col-sm-8">{{ client.phone|default:"-" }}</dd>
+
+                    <dt class="col-sm-4">Address:</dt>
+                    <dd class="col-sm-8">{{ client.address|default:"-"|linebreaksbr }}</dd>
+
+                    <dt class="col-sm-4">Status:</dt>
+                    <dd class="col-sm-8">
+                        {% if client.is_active %}
+                        <span class="badge bg-success">Active</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Inactive</span>
+                        {% endif %}
+                    </dd>
+
+                    <dt class="col-sm-4">Created:</dt>
+                    <dd class="col-sm-8">{{ client.created_at|date:"M d, Y" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-folder"></i> Projects</h5>
+                {% if user.is_admin %}
+                <a href="{% url 'projects:project_create' %}?client={{ client.pk }}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus"></i> New Project
+                </a>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if projects %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Project Name</th>
+                                <th>Budget</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for project in projects %}
+                            <tr>
+                                <td>
+                                    <a href="{% url 'projects:project_detail' project.pk %}">
+                                        <strong>{{ project.name }}</strong>
+                                    </a>
+                                </td>
+                                <td>${{ project.budget_amount|floatformat:2 }}</td>
+                                <td>
+                                    {% if project.status == 'ACTIVE' %}
+                                    <span class="badge bg-success">{{ project.get_status_display }}</span>
+                                    {% elif project.status == 'ON_HOLD' %}
+                                    <span class="badge bg-warning">{{ project.get_status_display }}</span>
+                                    {% elif project.status == 'COMPLETED' %}
+                                    <span class="badge bg-info">{{ project.get_status_display }}</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">{{ project.get_status_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{% url 'projects:project_detail' project.pk %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i> View
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">No projects for this client yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% block title %}Approval Queue - Autotask Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2><i class="bi bi-check-circle"></i> Time Entry Approvals</h2>
+        <p class="text-muted">Review and approve/reject time entries submitted by your team</p>
+    </div>
+</div>
+
+<!-- Approval Queue -->
+<div class="card">
+    <div class="card-body">
+        {% if time_entries %}
+        <div class="table-responsive d-none d-md-block">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Project</th>
+                        <th>Date</th>
+                        <th>Hours</th>
+                        <th>Amount</th>
+                        <th>Description</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in time_entries %}
+                    <tr>
+                        <td>
+                            <strong>{{ entry.user.get_full_name_or_username }}</strong>
+                            <br><small class="text-muted">{{ entry.user.get_role_display }}</small>
+                        </td>
+                        <td>
+                            <a href="{% url 'projects:project_detail' entry.project.pk %}">
+                                {{ entry.project.name }}
+                            </a>
+                        </td>
+                        <td>{{ entry.date|date:"M d, Y" }}</td>
+                        <td>{{ entry.hours|floatformat:1 }}h</td>
+                        <td><strong>${{ entry.billable_amount|floatformat:2 }}</strong></td>
+                        <td>
+                            <small>{{ entry.description|truncatewords:15 }}</small>
+                            <br>
+                            <a href="{% url 'timetracker:timeentry_detail' entry.pk %}" class="small">
+                                View details →
+                            </a>
+                        </td>
+                        <td>
+                            <form method="post" action="{% url 'timetracker:timeentry_approve' entry.pk %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-success" title="Approve">
+                                    <i class="bi bi-check-circle"></i> Approve
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'timetracker:timeentry_reject' entry.pk %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-danger" title="Reject">
+                                    <i class="bi bi-x-circle"></i> Reject
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="d-md-none">
+            {% for entry in time_entries %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="fw-bold">{{ entry.project.name }}</div>
+                            <div class="text-muted small">{{ entry.date|date:"M d, Y" }}</div>
+                            <div class="small text-muted mt-1">
+                                {{ entry.user.get_full_name_or_username }} · {{ entry.user.get_role_display }}
+                            </div>
+                        </div>
+                        <span class="badge bg-secondary">{{ entry.hours|floatformat:1 }}h</span>
+                    </div>
+                    <div class="small mt-2">
+                        {{ entry.description|truncatewords:15 }}
+                        <a href="{% url 'timetracker:timeentry_detail' entry.pk %}" class="small ms-1">View details →</a>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <span class="badge bg-light text-dark">${{ entry.billable_amount|floatformat:2 }}</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <form method="post" action="{% url 'timetracker:timeentry_approve' entry.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-success" title="Approve">
+                                <i class="bi bi-check-circle"></i> Approve
+                            </button>
+                        </form>
+                        <form method="post" action="{% url 'timetracker:timeentry_reject' entry.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-danger" title="Reject">
+                                <i class="bi bi-x-circle"></i> Reject
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if is_paginated %}
+        <nav>
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page=1">First</a></li>
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>
+                {% endif %}
+                <li class="page-item active"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                {% if page_obj.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">Last</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No time entries pending approval.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

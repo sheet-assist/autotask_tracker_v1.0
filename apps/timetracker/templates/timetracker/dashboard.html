@@ -1,0 +1,693 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Autotask Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-md-6 {% if user.is_admin %}col-lg-3{% else %}col-lg-4{% endif %}">
+        <div class="card stat-card compact">
+            <div class="card-body text-center">
+                <i class="bi bi-bar-chart-line stat-icon text-primary"></i>
+                <h5 class="card-title mt-2">Hours Summary</h5>
+                 <h2 class="mb-0">{{ hours_this_week|floatformat:1 }}h</h2>
+
+                <div class="d-flex flex-wrap justify-content-center gap-1 mt-2">
+                    <span class="badge bg-warning text-dark">Cur Week {{ hours_this_week|floatformat:1 }}h</span>
+                    
+                    <span class="badge bg-warning text-dark">Cur Month {{ hours_this_month|floatformat:1 }}h</span>
+                   
+                </div>
+                <div class="d-flex flex-wrap justify-content-center gap-1 mt-2">
+                    
+                    <span class="badge  bg-secondary">Last Week {{ hours_last_week|floatformat:1 }}h</span>
+                    
+                    <span class="badge bg-secondary">Last Month {{ hours_last_month|floatformat:1 }}h</span>
+                </div>
+
+                <a href="{% url 'timetracker:timeentry_list' %}" class="btn btn-sm btn-outline-primary mt-2">
+                    View Timesheet <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% if user.is_admin %}
+    <div class="col-12 col-md-6 col-lg-3">
+        <div class="card stat-card compact">
+            <div class="card-body text-center">
+                <i class="bi bi-cash-coin stat-icon text-success"></i>
+                <h5 class="card-title mt-2">Billing Summary</h5>
+                <h2 class="mb-0">${{ billing_this_week|floatformat:2 }}</h2>
+                <div class="d-flex flex-wrap justify-content-center gap-1 mt-2">
+                    <span class="badge bg-warning text-dark">Cur Week ${{ billing_this_week|floatformat:2 }}</span>
+                    <span class="badge bg-warning text-dark">Cur Month ${{ billing_this_month|floatformat:2 }}</span>
+                </div>
+                <div class="d-flex flex-wrap justify-content-center gap-1 mt-2">
+                    <span class="badge bg-secondary">Last Week ${{ billing_last_week|floatformat:2 }}</span>
+                    <span class="badge bg-secondary">Last Month ${{ billing_last_month|floatformat:2 }}</span>
+                </div>
+                <a href="{% url 'projects:project_billing' %}" class="btn btn-sm btn-outline-success mt-2">
+                    View Billing <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if not user.is_admin and not user.is_team_lead %}
+    {% endif %}
+
+
+    {% if user.is_admin or user.is_team_lead or user.is_freelancer %}
+    <!-- Team Workload Card -->
+    <div class="col-12 col-md-6 {% if user.is_admin %}col-lg-3{% else %}col-lg-4{% endif %}">
+        <div class="card stat-card compact">
+            <div class="card-body text-center">
+                <i class="bi bi-people-fill stat-icon text-primary"></i>
+                <h5 class="card-title mt-2">Team Workload</h5>
+                {% if user.is_admin %}
+                <h2 class="mb-0">{{ primary_owner_count|default:0 }}</h2>
+                <p class="text-muted small">Primary owners with active projects</p>
+                <div class="small text-muted">
+                    {% if primary_due_today_count %}
+                    <a class="badge bg-warning text-dark text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&due=today">Today {{ primary_due_today_count }}</a>
+                    {% endif %}
+                    {% if primary_due_tomorrow_count %}
+                    <a class="badge bg-info text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&due=tomorrow">Tomorrow {{ primary_due_tomorrow_count }}</a>
+                    {% endif %}
+                    {% if primary_overdue_count %}
+                    <a class="badge bg-danger text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&due=overdue">Overdue {{ primary_overdue_count }}</a>
+                    {% endif %}
+                </div>
+                {% if primary_owner_counts %}
+                <div class="small text-muted mt-2">
+                    {% for member in primary_owner_counts %}
+                        {{ member.get_full_name_or_username }}: {{ member.primary_project_count|default:0 }}{% if not forloop.last %} | {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% else %}
+                <h2 class="mb-0">{{ primary_owner_count|default:0 }}</h2>
+                <div class="small text-muted">Your primary active projects</div>
+                <div class="small text-muted mt-2">
+                    {% if primary_due_today_count %}
+                    <a class="badge bg-warning text-dark text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&due=today">Today {{ primary_due_today_count }}</a>
+                    {% endif %}
+                    {% if primary_due_tomorrow_count %}
+                    <a class="badge bg-info text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&due=tomorrow">Tomorrow {{ primary_due_tomorrow_count }}</a>
+                    {% endif %}
+                    {% if primary_overdue_count %}
+                    <a class="badge bg-danger text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&due=overdue">Overdue {{ primary_overdue_count }}</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+                <a href="#teamWorkloadSection" class="btn btn-sm btn-outline-primary mt-2">
+                    View Details <i class="bi bi-arrow-down"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Active Projects Card -->
+    <div class="col-12 col-md-6 {% if user.is_admin %}col-lg-3{% else %}col-lg-4{% endif %}">
+        <div class="card stat-card compact">
+            <div class="card-body text-center">
+                <i class="bi bi-folder stat-icon text-success"></i>
+                <h5 class="card-title mt-2">Active Projects</h5>
+                <h2 class="mb-0">{{ active_projects_count|default:0 }}</h2>
+                <div class="small text-muted">Currently in progress</div>
+                {% if user.is_admin %}
+                <div class="small text-muted">Billing ${{ active_projects_billing_total|floatformat:2 }}</div>
+                {% endif %}
+                <div class="d-flex flex-wrap justify-content-center gap-1 mt-2">
+                    {% if active_projects_urgent_count %}
+                    <a class="badge bg-warning text-dark text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&priority=URGENT">Urgent {{ active_projects_urgent_count }}</a>
+                    {% endif %}
+                    {% if active_projects_escalated_count %}
+                    <a class="badge bg-danger text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&priority=ESCALATED">Escalated {{ active_projects_escalated_count }}</a>
+                    {% endif %}
+                    {% if active_projects_moderate_count %}
+                    <a class="badge bg-info text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&priority=MODERATE">Moderate {{ active_projects_moderate_count }}</a>
+                    {% endif %}
+                    {% if active_projects_normal_count %}
+                    <a class="badge bg-secondary text-decoration-none clickable-badge" href="{% url 'projects:project_list' %}?status=ACTIVE&priority=NORMAL">Normal {{ active_projects_normal_count }}</a>
+                    {% endif %}
+                </div>
+                <a href="{% url 'projects:project_list' %}" class="btn btn-sm btn-outline-primary mt-2">
+                    View Projects <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Active Projects Section -->
+{% if active_projects %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h5 class="mb-0"><i class="bi bi-kanban"></i> Active Projects Overview</h5>
+                    {% if user.is_admin %}
+                    <a href="{% url 'projects:project_create' %}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-plus-circle"></i> New Project
+                    </a>
+                    {% endif %}
+                </div>
+                <div class="assignment-toggle-row mt-2">
+                    <div class="btn-group btn-group-sm assignment-toggle" role="group" aria-label="Assignment filter" data-assignment-toggle>
+                        <button type="button" class="btn btn-outline-primary{% if assignment_filter == 'all' %} active{% endif %}" data-assignment-filter="all">
+                            All
+                        </button>
+                        <button type="button" class="btn btn-outline-primary{% if assignment_filter == 'primary' %} active{% endif %}" data-assignment-filter="primary">
+                            Primary
+                        </button>
+                        <button type="button" class="btn btn-outline-primary{% if assignment_filter == 'secondary' %} active{% endif %}" data-assignment-filter="secondary">
+                            Secondary
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    {% for project in active_projects %}
+                    <div class="col-md-6 col-lg-3" data-assignment="{% if user in project.assigned_freelancers.all %}{% if project.primary_freelancer and project.primary_freelancer.id == user.id %}primary{% else %}secondary{% endif %}{% else %}none{% endif %}">
+                        <div class="card h-100">
+                            <div class="card-header">
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    <h6 class="mb-0 flex-grow-1 project-title-wrap">
+                                        <a href="{% url 'projects:project_detail' project.pk %}" class="project-title-truncate">
+                                            {{ project.client.name|default:"Client" }} - {{ project.name }}
+                                        </a>
+                                    </h6>
+                                </div>
+                            </div>
+                            <div class="card-body py-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2 small mb-1">
+                                    <span>Client: {{ project.client.name|default:"-" }}</span>
+                                    <span class="badge {% if project.priority == 'ESCALATED' %}bg-danger{% elif project.priority == 'URGENT' %}bg-warning text-dark{% elif project.priority == 'MODERATE' %}bg-info{% else %}bg-secondary{% endif %}">
+                                        {{ project.get_priority_display }}
+                                    </span>
+                                    {% if project.due_date and project.get_due_status_label %}
+                                    <span class="badge bg-{{ project.get_due_status_class }}">
+                                        {% if project.get_due_status_class == 'danger' %}Overdue{% else %}{{ project.get_due_status_label }}{% endif %}
+                                    </span>
+                                    {% endif %}
+                                    <span>Due: {% if project.due_date %}{{ project.due_date|date:"M d, Y" }}{% else %}-{% endif %}</span>
+                                </div>
+
+                                <dl class="row small mb-0">
+                                    <dt class="col-sm-6">Status:</dt>
+                                    <dd class="col-sm-6">{{ project.get_status_display }}</dd>
+
+                                    <dt class="col-sm-6">Work Status:</dt>
+                                    <dd class="col-sm-6">
+                                        {% if user.is_admin or user.is_team_lead or user in project.assigned_freelancers.all %}
+                                            <form method="post" action="{% url 'projects:project_update_status' project.pk %}" class="d-flex flex-wrap gap-1 align-items-center work-status-form">
+                                                {% csrf_token %}
+                                                <select name="work_status" class="form-select form-select-sm work-status-select" aria-label="Work status" onchange="this.form.submit()">
+                                                    {% for value, label in work_status_choices %}
+                                                        <option value="{{ value }}" {% if project.work_status == value %}selected{% endif %}>
+                                                            {{ label }}
+                                                        </option>
+                                                    {% endfor %}
+                                                </select>
+                                            </form>
+                                        {% else %}
+                                            <span class="badge {% if project.work_status == 'PENDING' %}bg-secondary{% elif project.work_status == 'WORKING' %}bg-primary{% elif project.work_status == 'REVIEW' %}bg-info{% elif project.work_status == 'CLIENT_PENDING' %}bg-warning text-dark{% elif project.work_status == 'LEAD_PENDING' %}bg-warning text-dark{% elif project.work_status == 'DONE' %}bg-success{% else %}bg-danger{% endif %}">
+                                                {{ project.get_work_status_display }}
+                                            </span>
+                                        {% endif %}
+                                    </dd>
+
+                                    <dt class="col-sm-6">Budget:</dt>
+                                    <dd class="col-sm-6">${{ project.budget_amount|floatformat:2 }}</dd>
+
+                                    <dt class="col-sm-6">Hours:</dt>
+                                    <dd class="col-sm-6">{{ project.get_hours_used|floatformat:1 }} / {{ project.budget_hours|floatformat:1 }}</dd>
+
+                                    {% if user.is_admin %}
+                                    <dt class="col-sm-6">Billing:</dt>
+                                    <dd class="col-sm-6">${{ project.get_budget_used|floatformat:2 }}</dd>
+                                    {% endif %}
+                                </dl>
+
+                                <p class="text-muted small mt-1 mb-0">
+                                    {{ project.description|default:"-"|truncatewords:18 }}
+                                </p>
+
+                                {% if project.assigned_freelancers.all %}
+                                {% with primary=project.primary_freelancer %}
+                                <div class="d-flex flex-wrap gap-1 mt-2">
+                                    {% if primary %}
+                                    <span class="badge bg-warning text-dark">
+                                        {{ primary.get_full_name_or_username }}
+                                    </span>
+                                    {% endif %}
+                                    {% for freelancer in project.assigned_freelancers.all %}
+                                        {% if not primary or freelancer.id != primary.id %}
+                                        <span class="badge bg-info">
+                                            {{ freelancer.get_full_name_or_username }}
+                                        </span>
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                                {% endwith %}
+                                {% endif %}
+                            </div>
+                            <div class="card-footer bg-transparent py-2">
+                                <a href="{% url 'projects:project_detail' project.pk %}" class="btn btn-sm btn-outline-primary" aria-label="View details" title="View details">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'timetracker:timeentry_create' %}?project={{ project.pk }}" class="btn btn-sm btn-outline-success" aria-label="Log time" title="Log time">
+                                    <i class="bi bi-clock"></i>
+                                </a>
+                                {% if project.docs_folder %}
+                                <a href="{{ project.docs_folder }}" class="btn btn-sm btn-outline-info me-1" target="_blank" rel="noopener" aria-label="Docs" title="Docs">
+                                    <i class="bi bi-folder2-open"></i>
+                                </a>
+                                {% endif %}
+                                {% if project.delivery_folder %}
+                                <a href="{{ project.delivery_folder }}" class="btn btn-sm btn-outline-success" target="_blank" rel="noopener" aria-label="Delivery" title="Delivery">
+                                    <i class="bi bi-box-seam"></i>
+                                </a>
+                                {% endif %}
+                                {% if user.is_admin or user.is_team_lead %}
+                                <a href="{% url 'projects:project_update' project.pk %}" class="btn btn-sm btn-outline-secondary" aria-label="Edit" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Team Workload Section -->
+{% if user.is_admin and team_workload %}
+<div class="row mb-4" id="teamWorkloadSection">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-people-fill"></i> Team Workload Overview</h5>
+                <a href="{% url 'accounts:user_list' %}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-people"></i> Manage Users
+                </a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive d-none d-md-block">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th class="text-center">Active Projects (P/S)</th>
+                                <th class="text-center">Due Today (P/S)</th>
+                                <th class="text-center">Due Tomorrow (P/S)</th>
+                                <th class="text-center">Urgent</th>
+                                <th class="text-center">Escalated</th>
+                                <th class="text-center">Overdue</th>
+                                <th class="text-center">Approved/Worked</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for team_member in team_workload %}
+                            <tr>
+                                <td>
+                                    <i class="bi bi-person-circle text-primary"></i>
+                                    <strong>{{ team_member.get_full_name_or_username }}</strong>
+                                   
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary fs-6">
+                                        {{ team_member.primary_project_count|default:0 }}/{{ team_member.secondary_project_count|default:0 }}
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-warning text-dark fs-6">
+                                        {{ team_member.due_today_primary_count|default:0 }}/{{ team_member.due_today_secondary_count|default:0 }}
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-info fs-6">
+                                        {{ team_member.due_tomorrow_primary_count|default:0 }}/{{ team_member.due_tomorrow_secondary_count|default:0 }}
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-warning text-dark fs-6">{{ team_member.urgent_count|default:0 }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-danger fs-6">{{ team_member.escalated_count|default:0 }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-danger fs-6">{{ team_member.overdue_count|default:0 }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-success fs-6">{{ team_member.total_hours|default:0|floatformat:1 }}h /{{ team_member.total_hours_all|default:0|floatformat:1 }}h</span>
+                                    
+                                </td>
+                                <td>
+                                    <a href="{% url 'projects:project_list' %}?user={{ team_member.id }}"
+                                       class="btn btn-sm btn-outline-primary"
+                                       title="View {{ team_member.get_full_name_or_username }}'s active projects">
+                                        <i class="bi bi-folder"></i> Projects
+                                    </a>
+                                    <a href="{% url 'timetracker:timeentry_list' %}?user={{ team_member.id }}"
+                                       class="btn btn-sm btn-outline-info"
+                                       title="View {{ team_member.get_full_name_or_username }}'s timesheet">
+                                        <i class="bi bi-clock-history"></i> Timesheet
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-md-none">
+                    {% for team_member in team_workload %}
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="bi bi-person-circle text-primary me-2"></i>
+                                <strong>{{ team_member.get_full_name_or_username }}</strong>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 small">
+                                <span class="badge bg-primary">Active P/S {{ team_member.primary_project_count|default:0 }}/{{ team_member.secondary_project_count|default:0 }}</span>
+                                <span class="badge bg-warning text-dark">Today P/S {{ team_member.due_today_primary_count|default:0 }}/{{ team_member.due_today_secondary_count|default:0 }}</span>
+                                <span class="badge bg-info">Tomorrow P/S {{ team_member.due_tomorrow_primary_count|default:0 }}/{{ team_member.due_tomorrow_secondary_count|default:0 }}</span>
+                                <span class="badge bg-warning text-dark">Urgent {{ team_member.urgent_count|default:0 }}</span>
+                                <span class="badge bg-danger">Escalated {{ team_member.escalated_count|default:0 }}</span>
+                                <span class="badge bg-danger">Overdue {{ team_member.overdue_count|default:0 }}</span>
+                                <span class="badge bg-success">Approved/Worked {{ team_member.total_hours|default:0|floatformat:1 }}h / {{ team_member.total_hours_all|default:0|floatformat:1 }}h</span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                <a href="{% url 'projects:project_list' %}?user={{ team_member.id }}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-folder"></i> Projects
+                                </a>
+                                <a href="{% url 'timetracker:timeentry_list' %}?user={{ team_member.id }}"
+                                   class="btn btn-sm btn-outline-info">
+                                    <i class="bi bi-clock-history"></i> Timesheet
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-clock-history"></i> Recent Time Entries</h5>
+                <a href="{% url 'timetracker:timeentry_create' %}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus-circle"></i> New Entry
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_entries %}
+                <div class="table-responsive d-none d-md-block">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                {% if user.is_admin or user.is_team_lead %}
+                                <th>User</th>
+                                {% endif %}
+                                <th>Project</th>
+                                <th>Time/Hours</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entry in recent_entries %}
+                            <tr>
+                                <td>{{ entry.date|date:"M d, Y" }}</td>
+                                {% if user.is_admin or user.is_team_lead %}
+                                <td>{{ entry.user.get_full_name_or_username }}</td>
+                                {% endif %}
+                                <td>
+                                    <a href="{% url 'projects:project_detail' entry.project.pk %}">
+                                        {{ entry.project.name }}
+                                    </a>
+                                </td>
+                                <td>
+                                    {% if entry.start_time and entry.end_time %}
+                                    <small class="text-muted"><i class="bi bi-clock"></i> {{ entry.start_time|time:"g:i A" }} - {{ entry.end_time|time:"g:i A" }}</small><br>
+                                    <span class="badge bg-secondary">{{ entry.hours|floatformat:1 }}h</span>
+                                    {% else %}
+                                    {{ entry.hours|floatformat:1 }}h
+                                    {% endif %}
+                                </td>
+                                <td>${{ entry.billable_amount|floatformat:2 }}</td>
+                                <td>
+                                    {% if entry.status == 'DRAFT' %}
+                                    <span class="badge bg-draft">Draft</span>
+                                    {% elif entry.status == 'SUBMITTED' %}
+                                    <span class="badge bg-submitted">Submitted</span>
+                                    {% elif entry.status == 'APPROVED' %}
+                                    <span class="badge bg-approved">Approved</span>
+                                    {% else %}
+                                    <span class="badge bg-rejected">Rejected</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{% url 'timetracker:timeentry_detail' entry.pk %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i> View
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-md-none">
+                    {% for entry in recent_entries %}
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="fw-bold">{{ entry.project.name }}</div>
+                                    <div class="text-muted small">{{ entry.date|date:"M d, Y" }}</div>
+                                </div>
+                                <span class="badge bg-secondary">{{ entry.hours|floatformat:1 }}h</span>
+                            </div>
+                            {% if user.is_admin or user.is_team_lead %}
+                            <div class="small text-muted mt-1">{{ entry.user.get_full_name_or_username }}</div>
+                            {% endif %}
+                            {% if entry.start_time and entry.end_time %}
+                            <div class="small text-muted mt-1">
+                                <i class="bi bi-clock"></i> {{ entry.start_time|time:"g:i A" }} - {{ entry.end_time|time:"g:i A" }}
+                            </div>
+                            {% endif %}
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                {% if entry.status == 'DRAFT' %}
+                                <span class="badge bg-draft">Draft</span>
+                                {% elif entry.status == 'SUBMITTED' %}
+                                <span class="badge bg-submitted">Submitted</span>
+                                {% elif entry.status == 'APPROVED' %}
+                                <span class="badge bg-approved">Approved</span>
+                                {% else %}
+                                <span class="badge bg-rejected">Rejected</span>
+                                {% endif %}
+                                <span class="badge bg-light text-dark">${{ entry.billable_amount|floatformat:2 }}</span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                <a href="{% url 'timetracker:timeentry_detail' entry.pk %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-eye"></i> View
+                                </a>
+                                <a href="{% url 'projects:project_detail' entry.project.pk %}" class="btn btn-sm btn-outline-info">
+                                    <i class="bi bi-folder"></i> Project
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="text-center mt-3">
+                    <a href="{% url 'timetracker:timeentry_list' %}" class="btn btn-outline-secondary">
+                        View All Time Entries <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> No time entries yet.
+                    <a href="{% url 'timetracker:timeentry_create' %}">Create your first time entry</a> to get started!
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-lightning"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <a href="{% url 'timetracker:timeentry_create' %}" class="btn btn-outline-primary w-100">
+                            <i class="bi bi-plus-circle"></i> New Time Entry
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="{% url 'projects:project_list' %}" class="btn btn-outline-success w-100">
+                            <i class="bi bi-folder"></i> View Projects
+                        </a>
+                    </div>
+                    {% if user.is_admin or user.is_team_lead %}
+                    <div class="col-md-3">
+                        <a href="{% url 'timetracker:approval_list' %}" class="btn btn-outline-warning w-100">
+                            <i class="bi bi-check-circle"></i> Approval Queue
+                        </a>
+                    </div>
+                    {% endif %}
+                    {% if user.is_admin %}
+                    <div class="col-md-3">
+                        <a href="{% url 'clients:client_list' %}" class="btn btn-outline-info w-100">
+                            <i class="bi bi-briefcase"></i> Manage Clients
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<style>
+.assignment-toggle {
+    display: flex !important;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 0;
+    width: 100%;
+}
+
+.assignment-toggle .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.75rem;
+}
+
+.assignment-toggle-row {
+    overflow: hidden;
+}
+
+.assignment-toggle-row::-webkit-scrollbar {
+    height: 6px;
+}
+
+.assignment-toggle-row::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 999px;
+}
+
+.project-title-truncate {
+    display: block;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.project-title-wrap {
+    min-width: 0;
+}
+
+.clickable-badge {
+    border: 1px  rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+    font-weight: 600;
+    font-style:italic;
+    
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    text-decoration: underline !important;
+    text-underline-offset: 2px;
+    text-decoration-thickness: 1px;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0));
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.clickable-badge:hover,
+.clickable-badge:focus {
+    transform: translateY(-1px);
+    border-color: rgba(0, 0, 0, 0.6);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+
+@media (min-width: 768px) {
+    .assignment-toggle {
+        width: auto;
+    }
+
+    .assignment-toggle .btn {
+        flex: 0 0 auto;
+        padding: 0.25rem 0.6rem;
+    }
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const toggleGroup = document.querySelector('[data-assignment-toggle]');
+    const cards = document.querySelectorAll('[data-assignment]');
+
+    if (!toggleGroup || !cards.length) {
+        return;
+    }
+
+    const buttons = toggleGroup.querySelectorAll('[data-assignment-filter]');
+
+    const applyFilter = (filterValue) => {
+        cards.forEach((card) => {
+            const assignment = card.getAttribute('data-assignment');
+            const isMatch = filterValue === 'all' || assignment === filterValue;
+            card.classList.toggle('d-none', !isMatch);
+        });
+    };
+
+    buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const filterValue = button.getAttribute('data-assignment-filter') || 'all';
+            buttons.forEach((btn) => btn.classList.toggle('active', btn === button));
+            applyFilter(filterValue);
+        });
+    });
+
+    const activeButton = toggleGroup.querySelector('.active[data-assignment-filter]');
+    const initialFilter = activeButton ? activeButton.getAttribute('data-assignment-filter') : 'all';
+    applyFilter(initialFilter || 'all');
+});
+</script>
+{% endblock %}

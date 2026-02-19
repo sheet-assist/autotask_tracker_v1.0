@@ -1,0 +1,127 @@
+{% load static %}
+<nav class="navbar navbar-expand-lg bg-body-tertiary app-navbar">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="{% if user.is_authenticated %}{% url 'timetracker:dashboard' %}{% else %}{% url 'accounts:login' %}{% endif %}">
+            <i class="bi bi-stopwatch"></i> Autotask Tracker
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarNav">
+            {% if user.is_authenticated %}
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'timetracker:dashboard' %}">
+                            <i class="bi bi-speedometer2"></i> Dashboard
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'timetracker:timeentry_list' %}">
+                            <i class="bi bi-clock-history"></i> Time Entries
+                        </a>
+                    </li>
+
+                    {% if user.is_team_lead or user.is_admin %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'timetracker:approval_list' %}">
+                            <i class="bi bi-check-circle"></i> Approvals
+                        </a>
+                    </li>
+                    {% endif %}
+
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'projects:project_list' %}">
+                            <i class="bi bi-folder"></i> Projects
+                        </a>
+                    </li>
+
+                    {% if user.is_admin %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'projects:project_billing' %}">
+                            <i class="bi bi-cash-coin"></i> Billing
+                        </a>
+                    </li>
+                    {% endif %}
+
+                    {% if user.is_admin %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="manageDropdown" role="button"
+                           data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-gear"></i> Manage
+                        </a>
+                        <ul class="dropdown-menu" aria-labelledby="manageDropdown">
+                            <li><a class="dropdown-item" href="{% url 'clients:client_list' %}">
+                                <i class="bi bi-building"></i> Clients
+                            </a></li>
+                            <li><a class="dropdown-item" href="{% url 'projects:project_list' %}">
+                                <i class="bi bi-folder"></i> Projects
+                            </a></li>
+                            <li><a class="dropdown-item" href="{% url 'accounts:user_list' %}">
+                                <i class="bi bi-people"></i> Users
+                            </a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{% url 'admin:index' %}">
+                                <i class="bi bi-gear-fill"></i> Django Admin
+                            </a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
+
+                    {% if user.is_admin or user.is_team_lead %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="reportsDropdown" role="button"
+                           data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-graph-up"></i> Reports
+                        </a>
+                        <ul class="dropdown-menu" aria-labelledby="reportsDropdown">
+                            <li><a class="dropdown-item" href="{% url 'reports:time_summary' %}">
+                                <i class="bi bi-clock"></i> Time Summary
+                            </a></li>
+                            <li><a class="dropdown-item" href="{% url 'reports:billing_summary' %}">
+                                <i class="bi bi-cash-stack"></i> Billing Summary
+                            </a></li>
+                            <li><a class="dropdown-item" href="{% url 'reports:project_summary' %}">
+                                <i class="bi bi-bar-chart"></i> Project Budget
+                            </a></li>
+                            <li><a class="dropdown-item" href="{% url 'reports:user_activity' %}">
+                                <i class="bi bi-people"></i> User Activity
+                            </a></li>
+                        </ul>
+                    </li>
+                    {% endif %}
+                </ul>
+
+                <ul class="navbar-nav align-items-lg-center">
+                    <li class="nav-item me-2">
+                        <button class="btn btn-outline-dark btn-sm theme-toggle" type="button" id="themeToggle"
+                                aria-label="Toggle dark mode" title="Toggle theme" aria-pressed="false">
+                            <i class="bi bi-moon-stars" id="themeToggleIcon" aria-hidden="true"></i>
+                        </button>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button"
+                           data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-person-circle"></i> {{ user.get_full_name_or_username }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                            <li><a class="dropdown-item" href="{% url 'accounts:profile' %}">Profile</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form method="post" action="{% url 'accounts:logout' %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="dropdown-item">
+                                        <i class="bi bi-box-arrow-right"></i> Logout
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            {% endif %}
+        </div>
+    </div>
+</nav>

@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}User Activity Report - Autotask Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="bi bi-people"></i> User Activity Report</h2>
+        <p class="text-muted">User productivity and time tracking summary</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'reports:export_user_activity' %}?{{ request.GET.urlencode }}" class="btn btn-success">
+            <i class="bi bi-file-earmark-excel"></i> Export to Excel
+        </a>
+    </div>
+</div>
+
+<!-- Filters Card -->
+<div class="card mb-3">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-funnel"></i> Filters</h5>
+    </div>
+    <div class="card-body">
+        <form method="get">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    {{ form.start_date.label_tag }}
+                    {{ form.start_date }}
+                </div>
+                <div class="col-md-4">
+                    {{ form.end_date.label_tag }}
+                    {{ form.end_date }}
+                </div>
+                <div class="col-md-4">
+                    {{ form.user.label_tag }}
+                    {{ form.user }}
+                </div>
+                <div class="col-md-12">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="bi bi-search"></i> Apply Filters
+                    </button>
+                    <a href="{% url 'reports:user_activity' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i> Clear
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Stats -->
+<div class="row mb-3">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body text-center">
+                <h6 class="text-muted">Total Users</h6>
+                <h3>{{ total_users }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Results Table -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-person-badge"></i> User Activity</h5>
+    </div>
+    <div class="card-body">
+        {% if users_data %}
+        <div class="table-responsive d-none d-md-block">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Total Entries</th>
+                        <th>Total Hours</th>
+                        <th>Total Amount</th>
+                        <th>Approved</th>
+                        <th>Pending</th>
+                        <th>Avg Hours/Entry</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for data in users_data %}
+                    <tr>
+                        <td>
+                            <strong>{{ data.user.get_full_name_or_username }}</strong>
+                            {% if data.user.team_lead %}
+                            <br><small class="text-muted">Team Lead: {{ data.user.team_lead.get_full_name_or_username }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if data.user.role == 'ADMIN' %}
+                            <span class="badge bg-danger">Admin</span>
+                            {% elif data.user.role == 'TEAM_LEAD' %}
+                            <span class="badge bg-warning text-dark">Team Lead</span>
+                            {% else %}
+                            <span class="badge bg-info">Freelancer</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ data.total_entries }}</td>
+                        <td><strong>{{ data.total_hours|floatformat:1 }}h</strong></td>
+                        <td><strong>${{ data.total_amount|floatformat:2 }}</strong></td>
+                        <td><span class="badge bg-success">{{ data.approved_entries }}</span></td>
+                        <td><span class="badge bg-warning text-dark">{{ data.pending_entries }}</span></td>
+                        <td>
+                            {% if data.total_entries > 0 %}
+                            {{ data.total_hours|floatformat:1 }}h
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="table-secondary fw-bold">
+                        <td colspan="2">TOTAL</td>
+                        <td>{{ users_data|length }}</td>
+                        <td>{% widthratio users_data|length 1 1 as total %}{{ total|floatformat:1 }}h</td>
+                        <td>${{ users_data|length|floatformat:2 }}</td>
+                        <td colspan="3"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <div class="d-md-none">
+            {% for data in users_data %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="fw-bold">{{ data.user.get_full_name_or_username }}</div>
+                            {% if data.user.team_lead %}
+                            <div class="text-muted small">Team Lead: {{ data.user.team_lead.get_full_name_or_username }}</div>
+                            {% endif %}
+                        </div>
+                        <div>
+                            {% if data.user.role == 'ADMIN' %}
+                            <span class="badge bg-danger">Admin</span>
+                            {% elif data.user.role == 'TEAM_LEAD' %}
+                            <span class="badge bg-warning text-dark">Team Lead</span>
+                            {% else %}
+                            <span class="badge bg-info">Freelancer</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <span class="badge bg-light text-dark">Entries {{ data.total_entries }}</span>
+                        <span class="badge bg-secondary">Hours {{ data.total_hours|floatformat:1 }}h</span>
+                        <span class="badge bg-light text-dark">${{ data.total_amount|floatformat:2 }}</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <span class="badge bg-success">Approved {{ data.approved_entries }}</span>
+                        <span class="badge bg-warning text-dark">Pending {{ data.pending_entries }}</span>
+                        {% if data.total_entries > 0 %}
+                        <span class="badge bg-info">Avg {{ data.total_hours|floatformat:1 }}h</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Avg -</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Activity Chart Placeholder -->
+        <div class="mt-4">
+            <h6>Activity Overview</h6>
+            <div class="row">
+                {% for data in users_data %}
+                <div class="col-md-3 mb-3">
+                    <div class="card">
+                        <div class="card-body">
+                            <h6 class="card-title">{{ data.user.get_full_name_or_username }}</h6>
+                            <div class="progress mb-2" style="height: 25px;">
+                                <div class="progress-bar bg-info"
+                                     role="progressbar"
+                                     style="width: 100%">
+                                    {{ data.total_hours|floatformat:0 }}h
+                                </div>
+                            </div>
+                            <small class="text-muted">${{ data.total_amount|floatformat:2 }}</small>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No user activity found matching your filters.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,243 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ user_obj.get_full_name_or_username }} - User Details{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'accounts:user_list' %}">Users</a></li>
+                <li class="breadcrumb-item active">{{ user_obj.get_full_name_or_username }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="bi bi-person-circle"></i> {{ user_obj.get_full_name_or_username }}</h2>
+        <p class="text-muted">@{{ user_obj.username }}</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'accounts:user_update' user_obj.pk %}" class="btn btn-secondary">
+            <i class="bi bi-pencil"></i> Edit User
+        </a>
+        <form method="post" action="{% url 'accounts:user_toggle_active' user_obj.pk %}" style="display: inline;">
+            {% csrf_token %}
+            {% if user_obj.is_active %}
+            <button type="submit" class="btn btn-warning" onclick="return confirm('Are you sure you want to deactivate this user?')">
+                <i class="bi bi-x-circle"></i> Deactivate
+            </button>
+            {% else %}
+            <button type="submit" class="btn btn-success">
+                <i class="bi bi-check-circle"></i> Activate
+            </button>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<div class="row">
+    <!-- User Information -->
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">User Information</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <th style="width: 40%;">Username:</th>
+                        <td>{{ user_obj.username }}</td>
+                    </tr>
+                    <tr>
+                        <th>Full Name:</th>
+                        <td>{{ user_obj.first_name }} {{ user_obj.last_name }}</td>
+                    </tr>
+                    <tr>
+                        <th>Email:</th>
+                        <td>{{ user_obj.email|default:"-" }}</td>
+                    </tr>
+                    <tr>
+                        <th>Role:</th>
+                        <td>
+                            {% if user_obj.is_admin %}
+                            <span class="badge bg-danger">{{ user_obj.get_role_display }}</span>
+                            {% elif user_obj.is_team_lead %}
+                            <span class="badge bg-warning">{{ user_obj.get_role_display }}</span>
+                            {% else %}
+                            <span class="badge bg-info">{{ user_obj.get_role_display }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Hourly Rate:</th>
+                        <td>${{ user_obj.hourly_rate }}/hour</td>
+                    </tr>
+                    <tr>
+                        <th>Team Lead:</th>
+                        <td>
+                            {% if user_obj.team_lead %}
+                            <a href="{% url 'accounts:user_detail' user_obj.team_lead.pk %}">
+                                {{ user_obj.team_lead.get_full_name_or_username }}
+                            </a>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Status:</th>
+                        <td>
+                            {% if user_obj.is_active %}
+                            <span class="badge bg-success">Active</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Joined:</th>
+                        <td>{{ user_obj.date_joined|date:"F d, Y" }}</td>
+                    </tr>
+                    <tr>
+                        <th>Last Login:</th>
+                        <td>{{ user_obj.last_login|date:"F d, Y H:i"|default:"Never" }}</td>
+                    </tr>
+                </table>
+
+                <hr>
+
+                <a href="{% url 'accounts:user_reset_password' user_obj.pk %}" class="btn btn-outline-warning btn-sm w-100">
+                    <i class="bi bi-key"></i> Reset Password
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics -->
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Activity Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6 mb-3">
+                        <h3 class="mb-0">{{ stats.total_hours|floatformat:1 }}</h3>
+                        <small class="text-muted">Total Hours</small>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <h3 class="mb-0">${{ stats.total_amount|floatformat:2 }}</h3>
+                        <small class="text-muted">Total Amount</small>
+                    </div>
+                    <div class="col-4 mb-3">
+                        <h4 class="mb-0 text-success">{{ stats.approved_entries }}</h4>
+                        <small class="text-muted">Approved</small>
+                    </div>
+                    <div class="col-4 mb-3">
+                        <h4 class="mb-0 text-warning">{{ stats.pending_entries }}</h4>
+                        <small class="text-muted">Pending</small>
+                    </div>
+                    <div class="col-4 mb-3">
+                        <h4 class="mb-0 text-secondary">{{ stats.draft_entries }}</h4>
+                        <small class="text-muted">Drafts</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Team Members (if Team Lead) -->
+        {% if user_obj.role == 'TEAM_LEAD' and team_members %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Team Members</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    {% for member in team_members %}
+                    <li class="mb-2">
+                        <a href="{% url 'accounts:user_detail' member.pk %}">
+                            <i class="bi bi-person"></i> {{ member.get_full_name_or_username }}
+                        </a>
+                        <span class="badge bg-info">{{ member.get_role_display }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Assigned Projects (if Freelancer) -->
+        {% if user_obj.role == 'FREELANCER' and assigned_projects %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Assigned Projects</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    {% for project in assigned_projects %}
+                    <li class="mb-2">
+                        <a href="{% url 'projects:project_detail' project.pk %}">
+                            <i class="bi bi-folder"></i> {{ project.name }}
+                        </a>
+                        <span class="badge bg-{{ project.status|lower }}">{{ project.get_status_display }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Recent Time Entries -->
+{% if recent_entries %}
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">Recent Time Entries</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Project</th>
+                        <th>Hours</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in recent_entries %}
+                    <tr>
+                        <td>{{ entry.date|date:"M d, Y" }}</td>
+                        <td>
+                            <a href="{% url 'projects:project_detail' entry.project.pk %}">
+                                {{ entry.project.name }}
+                            </a>
+                        </td>
+                        <td>{{ entry.hours }}h</td>
+                        <td>${{ entry.billable_amount|floatformat:2 }}</td>
+                        <td>
+                            {% if entry.status == 'DRAFT' %}
+                            <span class="badge bg-draft">Draft</span>
+                            {% elif entry.status == 'SUBMITTED' %}
+                            <span class="badge bg-submitted">Submitted</span>
+                            {% elif entry.status == 'APPROVED' %}
+                            <span class="badge bg-approved">Approved</span>
+                            {% else %}
+                            <span class="badge bg-rejected">Rejected</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
