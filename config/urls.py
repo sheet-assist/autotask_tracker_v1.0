@@ -14,6 +14,7 @@ urlpatterns = [
     path('clients/', include('apps.clients.urls')),
     path('projects/', include('apps.projects.urls')),
     path('reports/', include('apps.reports.urls')),
+    path('notes/', include('apps.notes.urls', namespace='notes')),
     path('', include('apps.timetracker.urls')),
 
     # Redirect root to dashboard

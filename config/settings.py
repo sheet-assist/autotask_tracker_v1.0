@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'apps.projects',
     'apps.timetracker',
     'apps.reports',
+    'apps.notes'
 ]
 
 MIDDLEWARE = [

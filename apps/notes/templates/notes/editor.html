@@ -1,0 +1,1507 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 15px;
+      background: #f5f8ff;
+      color: #14213d;
+    }
+
+    /* ── Two-column layout ────────────────────────────────────── */
+    .layout {
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── Sidebar ──────────────────────────────────────────────── */
+    #sidebar {
+      width: 248px;
+      min-width: 248px;
+      background: #edf2fc;
+      border-right: 1px solid #d0deff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: width 0.25s ease, min-width 0.25s ease;
+    }
+    #sidebar.collapsed {
+      width: 0;
+      min-width: 0;
+      border-right: none;
+    }
+    #sidebar.collapsed > * {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ── Sidebar toggle button ───────────────────────────────── */
+    #sidebar-toggle {
+      position: absolute;
+      top: 22px;
+      left: 248px;
+      z-index: 20;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid #d0deff;
+      background: #edf2fc;
+      color: #8899bb;
+      font-size: 0.7em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: left 0.25s ease, background 0.15s;
+    }
+    #sidebar-toggle:hover { background: #d0deff; }
+    #sidebar.collapsed ~ #sidebar-toggle {
+      left: 6px;
+    }
+
+    .sidebar-top {
+      padding: 22px 16px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #d0deff;
+      flex-shrink: 0;
+    }
+
+    .sidebar-label {
+      font-size: 0.7em;
+      font-weight: 700;
+      color: #8899bb;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    #new-note-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: none;
+      background: #d0deff;
+      color: #14213d;
+      font-size: 1.15em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+    #new-note-btn:hover { background: #bdd0ff; }
+
+    #note-list {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .note-item {
+      padding: 13px 16px;
+      cursor: pointer;
+      border-bottom: 1px solid #d8e5f8;
+      transition: background 0.12s;
+    }
+    .note-item:hover  { background: #e2ecff; }
+    .note-item.active { background: #d0deff; }
+
+    .note-item-title {
+      font-size: 0.86em;
+      font-weight: 600;
+      color: #14213d;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .note-item-meta {
+      font-size: 0.72em;
+      color: #8899bb;
+      margin-top: 3px;
+    }
+
+    /* ── Main area ────────────────────────────────────────────── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Note meta header */
+    #note-meta {
+      padding: 36px 48px 18px;
+      border-bottom: 1px solid #d0deff;
+      flex-shrink: 0;
+      background: #f5f8ff;
+    }
+
+    #note-title {
+      font-size: 1.55em;
+      font-weight: 700;
+      color: #14213d;
+      outline: none;
+      line-height: 1.25;
+      min-height: 1.25em;
+    }
+    #note-title:empty::before {
+      content: "Untitled";
+      color: #c0cfe8;
+      pointer-events: none;
+    }
+
+    #note-byline {
+      font-size: 0.77em;
+      color: #8899bb;
+      margin-top: 8px;
+      letter-spacing: 0.01em;
+    }
+
+    /* Editor surface */
+    #editor {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 48px 80px;
+      outline: none;
+      line-height: 1.75;
+    }
+
+    /* ── Line styles ──────────────────────────────────────────── */
+    #editor > div {
+      position: relative;
+      padding-left: 40px;
+      min-height: 1.75em;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    #editor > div.numbered::before {
+      content: attr(data-number) ".";
+      position: absolute;
+      left: 0;
+      width: 34px;
+      text-align: right;
+      color: #8899bb;
+      font-size: 0.88em;
+      line-height: inherit;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    #editor > div.section-header {
+      padding-left: 0;
+      font-weight: 700;
+      font-size: 1.05em;
+      color: #14213d;
+      margin-top: 1.6em;
+      letter-spacing: 0.01em;
+    }
+    #editor > div.section-header::before { content: none; }
+
+    #editor > div.separator {
+      padding-left: 0;
+      color: #b0bfd0;
+      font-size: 0.82em;
+      letter-spacing: 0.18em;
+      margin-bottom: 0.3em;
+    }
+    #editor > div.separator::before { content: none; }
+
+    #editor > div.indented {
+      padding-left: 56px;
+      color: #3a4f6e;
+    }
+    #editor > div.indented::before { content: none; }
+
+    #editor > div.status-pending {
+      text-decoration: underline;
+      text-decoration-color: #c0392b;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+    #editor > div.status-done {
+      text-decoration: underline;
+      text-decoration-color: #27ae60;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+    #editor > div.status-working {
+      text-decoration: underline;
+      text-decoration-color: #e67e22;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+    }
+    #editor > div.status-pause {
+      text-decoration: underline;
+      text-decoration-color: #e67e22;
+      text-decoration-style: dashed;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+      opacity: 0.75;
+    }
+    #editor > div.status-hold {
+      color: #a0aabb;
+      font-style: italic;
+    }
+    #editor > div.status-clarification {
+      background: #fffbcc;
+      border-radius: 3px;
+    }
+
+    /* ── Duration / elapsed display ─────────────────────────────── */
+    #editor > div.status-done[data-duration]::after {
+      content: "  ~" attr(data-duration);
+      color: #27ae60;
+      font-size: 0.82em;
+      font-weight: 500;
+      opacity: 0.8;
+      text-decoration: none;
+      display: inline;
+    }
+    #editor > div.status-working[data-elapsed]::after {
+      content: "  ⏱ " attr(data-elapsed);
+      color: #e67e22;
+      font-size: 0.82em;
+      opacity: 0.7;
+      text-decoration: none;
+      display: inline;
+    }
+    #editor > div.status-pause[data-paused-dur]::after {
+      content: "  ⏸ " attr(data-paused-dur);
+      color: #e67e22;
+      font-size: 0.82em;
+      opacity: 0.55;
+      text-decoration: none;
+      display: inline;
+    }
+
+    /* ── Save indicator ───────────────────────────────────────── */
+    #status-bar {
+      position: fixed;
+      bottom: 18px;
+      right: 22px;
+      font-size: 11px;
+      color: #8899bb;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+      letter-spacing: 0.03em;
+    }
+    #status-bar.visible { opacity: 1; }
+
+    /* ── Empty sidebar state ──────────────────────────────────── */
+    .sidebar-empty {
+      padding: 20px 16px;
+      font-size: 0.8em;
+      color: #b0bfd0;
+      text-align: center;
+    }
+
+    /* ── Visibility badge in sidebar ──────────────────────────── */
+    .note-vis-badge {
+      font-size: 0.78em;
+      margin-left: 4px;
+      opacity: 0.65;
+    }
+
+    /* ── Line stats bar ──────────────────────────────────────── */
+    #note-stats {
+      display: none; /* shown when a note is open */
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 7px;
+      font-size: 0.74em;
+    }
+    .stat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 10px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .stat-chip .stat-count { font-size: 1.05em; }
+    .stat-chip.stat-done          { background: #eaffef; color: #27ae60; }
+    .stat-chip.stat-working       { background: #fff4eb; color: #e67e22; }
+    .stat-chip.stat-pending       { background: #fdecea; color: #c0392b; }
+    .stat-chip.stat-neutral       { background: #edf2fc; color: #8899bb; }
+    .stat-chip.stat-hold          { background: #f0f0f4; color: #a0aabb; font-style: italic; }
+    .stat-chip.stat-clarification { background: #fffbcc; color: #9a7c00; }
+    .stat-chip.stat-pause         { background: #fff4eb; color: #e67e22; font-style: italic; }
+    .stat-chip.stat-duration      { background: #e8eeff; color: #4a5a80; }
+
+    /* ── Meta actions row (visibility + refresh) ─────────────── */
+    #meta-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    /* ── Visibility toggle bar ────────────────────────────────── */
+    #visibility-bar {
+      display: contents; /* participates in flex without extra wrapper box */
+    }
+
+    /* ── Refresh formatting button ────────────────────────────── */
+    #refresh-btn {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.75em;
+      padding: 3px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      background: transparent;
+      color: #8899bb;
+      border: 1px solid #8899bb;
+      transition: background 0.15s;
+    }
+    #refresh-btn:hover { background: #e8eeff; }
+
+    #visibility-btn {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.75em;
+      padding: 3px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      background: transparent;
+      transition: background 0.15s;
+    }
+    #visibility-btn.private {
+      color: #8899bb;
+      border: 1px solid #8899bb;
+    }
+    #visibility-btn.private:hover { background: #e8eeff; }
+    #visibility-btn.public {
+      color: #27ae60;
+      border: 1px solid #27ae60;
+    }
+    #visibility-btn.public:hover { background: #eaffef; }
+
+    /* ── Read-only note (non-owner) ───────────────────────────── */
+    #editor[contenteditable="false"],
+    #note-title[contenteditable="false"] {
+      cursor: default;
+    }
+
+    /* ── Note status — sidebar color stripe & icon ───────────── */
+    .note-item { border-left: 3px solid transparent; }
+    .note-item.note-status-pending   { border-left-color: #c0392b; }
+    .note-item.note-status-working   { border-left-color: #e67e22; }
+    .note-item.note-status-completed { border-left-color: #27ae60; }
+
+    .note-status-icon {
+      display: inline-block;
+      width: 1.1em;
+      font-size: 0.85em;
+      margin-right: 4px;
+      flex-shrink: 0;
+    }
+    .note-item.note-status-pending   .note-status-icon { color: #c0392b; }
+    .note-item.note-status-working   .note-status-icon { color: #e67e22; }
+    .note-item.note-status-completed .note-status-icon { color: #27ae60; }
+
+    /* ── Note status button ───────────────────────────────────── */
+    #status-btn {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.75em;
+      padding: 3px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      background: transparent;
+      transition: background 0.15s;
+      display: none; /* shown only for note owners */
+    }
+    #status-btn.note-status-pending {
+      color: #c0392b;
+      border: 1px solid #c0392b;
+    }
+    #status-btn.note-status-pending:hover { background: #fdecea; }
+    #status-btn.note-status-working {
+      color: #e67e22;
+      border: 1px solid #e67e22;
+    }
+    #status-btn.note-status-working:hover { background: #fff4eb; }
+    #status-btn.note-status-completed {
+      color: #27ae60;
+      border: 1px solid #27ae60;
+    }
+    #status-btn.note-status-completed:hover { background: #eaffef; }
+
+    /* ── Delete note button ───────────────────────────────────── */
+    #delete-btn {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.75em;
+      padding: 3px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      background: transparent;
+      color: #c0392b;
+      border: 1px solid #c0392b;
+      transition: background 0.15s, color 0.15s;
+      display: none; /* shown only for note owners */
+    }
+    #delete-btn:hover { background: #fdecea; }
+
+    /* ── Help button & popup ──────────────────────────────────── */
+    #help-btn {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.75em;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      cursor: pointer;
+      background: transparent;
+      color: #8899bb;
+      border: 1px solid #c0cfe8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s, color 0.15s;
+      margin-left: auto;
+    }
+    #help-btn:hover { background: #e8eeff; color: #14213d; }
+
+    #help-popup {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 300px;
+      background: #fff;
+      border: 1px solid #d0deff;
+      border-radius: 10px;
+      box-shadow: 0 6px 24px rgba(20,33,61,0.13);
+      padding: 16px 18px;
+      z-index: 999;
+      font-size: 0.8em;
+      color: #14213d;
+    }
+    #help-popup.open { display: block; }
+    #note-meta { position: relative; }
+
+    .help-section-title {
+      font-size: 0.72em;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #8899bb;
+      margin: 10px 0 5px;
+    }
+    .help-section-title:first-child { margin-top: 0; }
+
+    .help-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 3px 0;
+      border-bottom: 1px solid #f0f4ff;
+      gap: 8px;
+    }
+    .help-row:last-child { border-bottom: none; }
+    .help-desc { color: #3a4f6e; flex: 1; }
+    .help-keys {
+      display: flex;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    kbd {
+      display: inline-block;
+      font-family: "Space Grotesk", monospace;
+      font-size: 0.85em;
+      background: #edf2fc;
+      border: 1px solid #c0cfe8;
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: #14213d;
+      white-space: nowrap;
+    }
+    .help-status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .dot-done          { background: #27ae60; }
+    .dot-pending       { background: #c0392b; }
+    .dot-working       { background: #e67e22; }
+    .dot-hold          { background: #a0aabb; }
+    .dot-clarification { background: #f0c000; }
+
+    /* ── Dark mode toggle button ──────────────────────────────── */
+    #dark-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: none;
+      background: #d0deff;
+      color: #14213d;
+      font-size: 0.85em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+    #dark-btn:hover { background: #bdd0ff; }
+
+    /* ── Dark mode overrides ──────────────────────────────────── */
+    body.dark {
+      background: #12172a;
+      color: #dde8ff;
+    }
+    body.dark #sidebar {
+      background: #0d1120;
+      border-right-color: #1e2640;
+    }
+    body.dark .sidebar-top {
+      border-bottom-color: #1e2640;
+    }
+    body.dark .sidebar-label { color: #4a5a80; }
+    body.dark #dark-btn,
+    body.dark #new-note-btn {
+      background: #1e2848;
+      color: #dde8ff;
+    }
+    body.dark #dark-btn:hover,
+    body.dark #new-note-btn:hover { background: #2a3860; }
+    body.dark .note-item {
+      border-bottom-color: #1a2035;
+    }
+    body.dark .note-item:hover  { background: #161c32; }
+    body.dark .note-item.active { background: #1a2240; }
+    body.dark .note-item-title  { color: #dde8ff; }
+    body.dark .note-item-meta   { color: #4a5a80; }
+    body.dark .sidebar-empty    { color: #4a5a80; }
+    body.dark #sidebar-toggle {
+      background: #0d1120;
+      border-color: #1e2640;
+      color: #4a5a80;
+    }
+    body.dark #sidebar-toggle:hover { background: #1e2848; }
+    body.dark #note-meta {
+      background: #12172a;
+      border-bottom-color: #1e2640;
+    }
+    body.dark #note-title { color: #dde8ff; }
+    body.dark #note-title:empty::before { color: #2a3860; }
+    body.dark #note-byline { color: #4a5a80; }
+    body.dark #editor {
+      background: #12172a;
+      color: #dde8ff;
+    }
+    body.dark #editor > div.numbered::before { color: #4a5a80; }
+    body.dark #editor > div.section-header   { color: #dde8ff; }
+    body.dark #editor > div.separator        { color: #2a3860; }
+    body.dark #editor > div.indented         { color: #8899bb; }
+    body.dark #refresh-btn {
+      color: #4a5a80;
+      border-color: #4a5a80;
+    }
+    body.dark #refresh-btn:hover { background: #161c32; }
+    body.dark #visibility-btn.private {
+      color: #4a5a80;
+      border-color: #4a5a80;
+    }
+    body.dark #visibility-btn.private:hover { background: #161c32; }
+    body.dark #delete-btn { color: #c0392b; border-color: #c0392b; }
+    body.dark #help-btn   { color: #4a5a80; border-color: #2a3860; }
+    body.dark #help-btn:hover { background: #161c32; color: #dde8ff; }
+    body.dark #help-popup {
+      background: #0d1120;
+      border-color: #1e2640;
+      color: #dde8ff;
+    }
+    body.dark .help-section-title { color: #4a5a80; }
+    body.dark .help-desc          { color: #8899bb; }
+    body.dark .help-row           { border-bottom-color: #1a2035; }
+    body.dark kbd {
+      background: #161c32;
+      border-color: #2a3860;
+      color: #dde8ff;
+    }
+    body.dark .stat-chip.stat-neutral  { background: #161c32; color: #4a5a80; }
+    body.dark .stat-chip.stat-duration { background: #161c32; color: #4a5a80; }
+    body.dark .note-status-icon { opacity: 0.9; }
+    body.dark #note-stats .stat-chip.stat-done          { background: #0d2218; }
+    body.dark #note-stats .stat-chip.stat-working       { background: #201508; }
+    body.dark #note-stats .stat-chip.stat-pending       { background: #200a0a; }
+    body.dark #note-stats .stat-chip.stat-hold          { background: #1a1c24; color: #4a5a80; }
+    body.dark #note-stats .stat-chip.stat-clarification { background: #2a2400; color: #c9a800; }
+    body.dark #status-btn.note-status-completed:hover { background: #0d2218; }
+    body.dark #status-btn.note-status-working:hover   { background: #201508; }
+    body.dark #status-btn.note-status-pending:hover   { background: #200a0a; }
+    body.dark #editor > div.status-hold          { color: #4a5a80; }
+    body.dark #editor > div.status-pause         { opacity: 0.6; }
+    body.dark #editor > div.status-clarification { background: #2e2900; }
+    body.dark #editor > div.status-done[data-duration]::after      { color: #27ae60; opacity: 0.7; }
+    body.dark #editor > div.status-working[data-elapsed]::after    { color: #e67e22; opacity: 0.6; }
+    body.dark #editor > div.status-pause[data-paused-dur]::after   { color: #e67e22; opacity: 0.45; }
+    body.dark #note-stats .stat-chip.stat-pause  { background: #201508; }
+
+    /* ── Responsive ─────────────────────────────────────────────── */
+
+    /* Tablet: ≤ 768px — sidebar overlays, tighter spacing */
+    @media (max-width: 768px) {
+      #sidebar {
+        position: absolute;
+        z-index: 30;
+        height: 100%;
+        box-shadow: 4px 0 20px rgba(20,33,61,0.15);
+      }
+      #sidebar.collapsed { box-shadow: none; }
+      #sidebar-toggle { z-index: 31; }
+
+      #note-meta { padding: 24px 24px 14px; }
+      #editor    { padding: 20px 24px 60px; }
+
+      #help-popup { width: 260px; right: -10px; }
+    }
+
+    /* Phone: ≤ 480px — sidebar full-width overlay, compact UI */
+    @media (max-width: 480px) {
+      #sidebar {
+        width: 220px;
+        min-width: 220px;
+      }
+      #sidebar-toggle { left: 220px; }
+      #sidebar.collapsed ~ #sidebar-toggle { left: 6px; }
+
+      #note-meta { padding: 16px 14px 10px; }
+      #note-title { font-size: 1.2em; }
+      #note-byline { font-size: 0.7em; margin-top: 5px; }
+
+      #meta-actions { flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+      #editor { padding: 14px 14px 60px; line-height: 1.6; }
+      #editor > div { padding-left: 30px; }
+      #editor > div.numbered::before { width: 24px; font-size: 0.8em; }
+      #editor > div.indented { padding-left: 44px; }
+      #editor > div.section-header { font-size: 0.95em; margin-top: 1.2em; }
+
+      #note-stats { gap: 6px; font-size: 0.68em; }
+      .stat-chip { padding: 2px 7px; }
+
+      #help-popup {
+        position: fixed;
+        top: auto;
+        bottom: 10px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-height: 60vh;
+        overflow-y: auto;
+      }
+
+      #status-bar { bottom: 8px; right: 10px; font-size: 10px; }
+    }
+
+    /* Very small: ≤ 360px — minimal padding */
+    @media (max-width: 360px) {
+      #sidebar { width: 180px; min-width: 180px; }
+      #sidebar-toggle { left: 180px; }
+      #sidebar.collapsed ~ #sidebar-toggle { left: 4px; }
+
+      #note-meta { padding: 12px 10px 8px; }
+      #editor    { padding: 10px 10px 50px; }
+      #editor > div { padding-left: 24px; }
+      #editor > div.numbered::before { width: 18px; font-size: 0.75em; }
+      #editor > div.indented { padding-left: 36px; }
+
+      .sidebar-top { padding: 14px 10px 10px; }
+      .note-item   { padding: 10px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ── Sidebar ─────────────────────────────────────────────── -->
+  <aside id="sidebar">
+    <div class="sidebar-top">
+      <span class="sidebar-label">Notes</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button id="dark-btn" title="Toggle dark mode">☾</button>
+        <button id="new-note-btn" title="New note">+</button>
+      </div>
+    </div>
+    <div id="note-list"></div>
+  </aside>
+  <button id="sidebar-toggle" title="Toggle sidebar">◀</button>
+
+  <!-- ── Main editor ──────────────────────────────────────────── -->
+  <main id="main">
+    <div id="note-meta">
+      <div id="note-title" contenteditable="true" spellcheck="false"></div>
+      <div id="note-byline"></div>
+      <div id="meta-actions">
+        <div id="visibility-bar" style="display:none">
+          <button id="visibility-btn" class="private">🔒 Private</button>
+        </div>
+        <button id="status-btn" class="note-status-pending" title="Click to cycle note status">● Pending</button>
+        <button id="refresh-btn" title="Re-apply formatting (useful after pasting)">↻ Reformat</button>
+        <button id="delete-btn" title="Delete this note">🗑 Delete</button>
+        <button id="help-btn" title="Keyboard shortcuts &amp; formatting help">?</button>
+      </div>
+      <div id="note-stats"></div>
+      <div id="help-popup">
+        <div class="help-section-title">Keyboard Shortcuts</div>
+        <div class="help-row"><span class="help-desc">Mark done</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd></span></div>
+        <div class="help-row"><span class="help-desc">Mark pending</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></span></div>
+        <div class="help-row"><span class="help-desc">Mark working</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></span></div>
+        <div class="help-row"><span class="help-desc">Pause timer</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>U</kbd></span></div>
+        <div class="help-row"><span class="help-desc">Mark hold</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></span></div>
+        <div class="help-row"><span class="help-desc">Mark clarification</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>C</kbd></span></div>
+        <div class="help-row"><span class="help-desc">Indent line</span><span class="help-keys"><kbd>Tab</kbd></span></div>
+        <div class="help-row"><span class="help-desc">Unindent line</span><span class="help-keys"><kbd>Shift</kbd><kbd>Tab</kbd></span></div>
+
+        <div class="help-section-title">Status Suffixes</div>
+        <div class="help-row"><span class="help-desc"><span class="help-status-dot dot-done"></span>Append <kbd>-done</kbd></span><span style="color:#27ae60;font-size:0.85em">green underline</span></div>
+        <div class="help-row"><span class="help-desc"><span class="help-status-dot dot-pending"></span>Append <kbd>-pending</kbd></span><span style="color:#c0392b;font-size:0.85em">red underline</span></div>
+        <div class="help-row"><span class="help-desc"><span class="help-status-dot dot-working"></span>Append <kbd>-working</kbd></span><span style="color:#e67e22;font-size:0.85em">orange underline</span></div>
+        <div class="help-row"><span class="help-desc"><span class="help-status-dot dot-working"></span>Append <kbd>-pause</kbd></span><span style="color:#e67e22;font-style:italic;font-size:0.85em">dashed underline</span></div>
+        <div class="help-row"><span class="help-desc"><span class="help-status-dot dot-hold"></span>Append <kbd>-hold</kbd></span><span style="color:#a0aabb;font-style:italic;font-size:0.85em">muted italic</span></div>
+        <div class="help-row"><span class="help-desc"><span class="help-status-dot dot-clarification"></span>Append <kbd>-clarification</kbd></span><span style="background:#fffbcc;border-radius:3px;padding:1px 5px;font-size:0.85em">yellow bg</span></div>
+
+        <div class="help-section-title">Line Formatting</div>
+        <div class="help-row"><span class="help-desc">Section header</span><span class="help-keys"><kbd># </kbd> prefix</span></div>
+        <div class="help-row"><span class="help-desc">Separator</span><span class="help-keys" style="font-size:0.75em;color:#8899bb">----…</span></div>
+        <div class="help-row"><span class="help-desc">Numbered list</span><span style="color:#8899bb;font-size:0.85em">auto-numbered</span></div>
+        <div class="help-row"><span class="help-desc">Indented note</span><span class="help-keys"><kbd>Tab</kbd> to indent</span></div>
+
+        <div class="help-section-title">Other</div>
+        <div class="help-row"><span class="help-desc">Reformat (re-apply formatting)</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>R</kbd></span></div>
+        <div class="help-row"><span class="help-desc">Auto-saves after 1 s idle</span><span style="color:#8899bb;font-size:0.85em">auto</span></div>
+      </div>
+    </div>
+    <div id="editor" contenteditable="true" spellcheck="true"></div>
+  </main>
+
+</div>
+
+<div id="status-bar"></div>
+<form id="csrf-form" style="display:none">{% csrf_token %}</form>
+
+<script>
+  // ── DOM refs & constants ────────────────────────────────────────
+  const editor        = document.getElementById("editor");
+  const statusBar     = document.getElementById("status-bar");
+  const noteTitle     = document.getElementById("note-title");
+  const noteByline    = document.getElementById("note-byline");
+  const noteListEl    = document.getElementById("note-list");
+  const visibilityBar = document.getElementById("visibility-bar");
+  const visibilityBtn = document.getElementById("visibility-btn");
+  const refreshBtn    = document.getElementById("refresh-btn");
+  const helpBtn       = document.getElementById("help-btn");
+  const helpPopup     = document.getElementById("help-popup");
+  const deleteBtn     = document.getElementById("delete-btn");
+  const statusBtn     = document.getElementById("status-btn");
+  const noteStats     = document.getElementById("note-stats");
+  const darkBtn       = document.getElementById("dark-btn");
+  const CSRF          = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  const SEP           = "------------------------------------";
+
+  let currentNoteId     = null;
+  let saveTimer         = null;
+  let statusTimer       = null;
+  let currentIsOwner    = false;
+  let currentVisibility = 'private';
+  let currentStatus     = 'pending';
+  let currentBylineBase = '';
+
+  const STATUS_CYCLE = ['pending', 'working', 'completed'];
+  const STATUS_LABEL = { pending: '● Pending', working: '● Working', completed: '● Completed' };
+  const STATUS_CLASS = { pending: 'note-status-pending', working: 'note-status-working', completed: 'note-status-completed' };
+  const STATUS_ICON  = { pending: '⏳', working: '◑', completed: '✓' };
+
+  // ── Utilities ───────────────────────────────────────────────────
+  function fmtDate(iso) {
+    return new Date(iso).toLocaleDateString("en-US", {
+      month: "short", day: "numeric", year: "numeric"
+    });
+  }
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function formatDuration(ms) {
+    if (ms < 0) ms = 0;
+    const totalMin = Math.floor(ms / 60000);
+    const totalHrs = Math.floor(totalMin / 60);
+    const days = Math.floor(totalHrs / 24);
+    const hrs = totalHrs % 24;
+    const mins = totalMin % 60;
+    if (days > 0) return days + "d " + hrs + "h";
+    if (hrs > 0) return hrs + "h " + mins + "m";
+    if (mins > 0) return mins + "m";
+    return "<1m";
+  }
+
+  async function apiFetch(url, opts = {}) {
+    const res = await fetch(url, {
+      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+      ...opts,
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.json();
+  }
+
+  // ── Visibility helpers ───────────────────────────────────────────
+  function setReadOnly(readOnly) {
+    noteTitle.contentEditable = readOnly ? "false" : "true";
+    editor.contentEditable    = readOnly ? "false" : "true";
+  }
+
+  function updateVisibilityBtn(visibility) {
+    currentVisibility = visibility;
+    if (visibility === 'public') {
+      visibilityBtn.textContent = '🌐 Public';
+      visibilityBtn.className   = 'public';
+    } else {
+      visibilityBtn.textContent = '🔒 Private';
+      visibilityBtn.className   = 'private';
+    }
+  }
+
+  function updateStatusBtn(status) {
+    currentStatus = status;
+    statusBtn.textContent = STATUS_LABEL[status] || status;
+    statusBtn.className   = STATUS_CLASS[status] || '';
+  }
+
+  // ── Sidebar ─────────────────────────────────────────────────────
+  function renderNoteList(notes) {
+    noteListEl.innerHTML = "";
+    if (notes.length === 0) {
+      noteListEl.innerHTML = '<div class="sidebar-empty">No notes yet</div>';
+      return;
+    }
+    notes.forEach(n => {
+      const item = document.createElement("div");
+      const statusCls = STATUS_CLASS[n.status] || '';
+      item.className = "note-item" + (n.id === currentNoteId ? " active" : "") + (statusCls ? " " + statusCls : "");
+      item.dataset.id = n.id;
+      const visBadge = n.visibility === 'public' ? '🌐' : '🔒';
+      const metaText = n.updated_by_name
+        ? `Updated ${fmtDate(n.updated_at)} · by ${n.updated_by_name}`
+        : `Updated ${fmtDate(n.updated_at)}`;
+      const icon = STATUS_ICON[n.status] || '○';
+      item.innerHTML =
+        `<div class="note-item-title"><span class="note-status-icon">${icon}</span>${escHtml(n.title || "Untitled")} <span class="note-vis-badge">${visBadge}</span></div>` +
+        `<div class="note-item-meta">${metaText}</div>`;
+      item.addEventListener("click", () => openNote(n.id));
+      noteListEl.appendChild(item);
+    });
+  }
+
+  function setActiveItem(id) {
+    noteListEl.querySelectorAll(".note-item").forEach(el => {
+      el.classList.toggle("active", Number(el.dataset.id) === id);
+    });
+  }
+
+  // ── Note operations ─────────────────────────────────────────────
+  async function loadNoteList() {
+    const data = await apiFetch("/notes/api/list/");
+    renderNoteList(data.notes);
+    return data.notes;
+  }
+
+  async function openNote(id) {
+    if (id === currentNoteId) return;
+    const data = await apiFetch(`/notes/api/${id}/get/`);
+    currentNoteId  = id;
+    currentIsOwner = data.is_owner;
+    setActiveItem(id);
+
+    noteTitle.textContent = data.title || "";
+    currentBylineBase = `by ${data.username}  ·  Created ${fmtDate(data.created_at)}`;
+    let byline = currentBylineBase;
+    if (data.updated_by_name) {
+      byline += `  ·  Updated ${fmtDate(data.updated_at)} by ${data.updated_by_name}`;
+    }
+    noteByline.textContent = byline;
+
+    setReadOnly(!data.is_owner);
+    if (data.is_owner) {
+      visibilityBar.style.display = '';
+      updateVisibilityBtn(data.visibility);
+      updateStatusBtn(data.status || 'pending');
+      statusBtn.style.display = 'inline-block';
+      deleteBtn.style.display = 'inline-block';
+    } else {
+      visibilityBar.style.display = 'none';
+      statusBtn.style.display = 'none';
+      deleteBtn.style.display = 'none';
+    }
+
+    noteStats.style.display = 'none'; // will be shown by updateStats() after load
+    load(data.content);
+    editor.focus();
+    const first = editor.querySelector("div:not(.separator)");
+    if (first) setCursorAtEnd(first);
+  }
+
+  async function createNote() {
+    const data = await apiFetch("/notes/api/create/", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    await loadNoteList();
+    await openNote(data.id);
+    // Put cursor in title so user can name it immediately
+    noteTitle.focus();
+    const r = document.createRange();
+    r.selectNodeContents(noteTitle);
+    r.collapse(false);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(r);
+  }
+
+  // ── Editor core ─────────────────────────────────────────────────
+  function getLineText(div) {
+    return div.textContent || "";
+  }
+
+  function classifyLine(div) {
+    const text   = getLineText(div);
+    const indent = div.dataset.indent === "1";
+    if (text.startsWith("# ") || text === "#") return "section-header";
+    if (text === SEP)                            return "separator";
+    if (indent)                                  return "indented";
+    return "numbered";
+  }
+
+  function detectStatus(text) {
+    const lower = text.toLowerCase().trimEnd(); // trimEnd handles trailing \r or spaces
+    if (lower.endsWith(" -pending"))       return "status-pending";
+    if (lower.endsWith(" -done"))          return "status-done";
+    if (lower.endsWith(" -working"))       return "status-working";
+    if (lower.endsWith(" -pause"))        return "status-pause";
+    if (lower.endsWith(" -hold"))          return "status-hold";
+    if (lower.endsWith(" -clarification")) return "status-clarification";
+    return null;
+  }
+
+  function getCursorDiv() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    let node = sel.getRangeAt(0).startContainer;
+    while (node && node.parentNode !== editor) node = node.parentNode;
+    return (node && node !== editor) ? node : null;
+  }
+
+  function setCursorAtStart(div) {
+    const sel = window.getSelection();
+    const r   = document.createRange();
+    r.setStart(div, 0);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  function setCursorAtEnd(div) {
+    const sel = window.getSelection();
+    const r   = document.createRange();
+    r.selectNodeContents(div);
+    r.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  function normalizeEmptyDivs() {
+    Array.from(editor.children).forEach(div => {
+      if (div.innerHTML === "<br>") div.innerHTML = "";
+    });
+  }
+
+  function removeEmptyLines() {
+    normalizeEmptyDivs();
+    Array.from(editor.children).forEach(div => {
+      if (div.textContent.trim() === "") div.remove();
+    });
+  }
+
+  function updateStats() {
+    let done = 0, working = 0, pending = 0, pause = 0, hold = 0, clarification = 0, neutral = 0;
+    let totalDurationMs = 0;
+    const now = Date.now();
+    Array.from(editor.children).forEach(div => {
+      if (!div.classList.contains("numbered")) return;
+      const acc = Number(div.dataset.accumulated || 0);
+      if (div.classList.contains("status-done")) {
+        done++;
+        const workSpan = (div.dataset.workingAt && div.dataset.doneAt)
+          ? Number(div.dataset.doneAt) - Number(div.dataset.workingAt) : 0;
+        totalDurationMs += acc + workSpan;
+      }
+      else if (div.classList.contains("status-working")) {
+        working++;
+        if (div.dataset.workingAt) {
+          totalDurationMs += acc + now - Number(div.dataset.workingAt);
+        }
+      }
+      else if (div.classList.contains("status-pause")) {
+        pause++;
+        totalDurationMs += acc;
+      }
+      else if (div.classList.contains("status-pending"))  pending++;
+      else if (div.classList.contains("status-hold"))     hold++;
+      else if (div.classList.contains("status-clarification")) clarification++;
+      else neutral++;
+    });
+    const total = done + working + pending + pause + hold + clarification + neutral;
+    if (total === 0) { noteStats.style.display = 'none'; return; }
+    noteStats.style.display = 'flex';
+    noteStats.innerHTML =
+      (done          ? `<span class="stat-chip stat-done">✓ <span class="stat-count">${done}</span> done</span>` : '') +
+      (working       ? `<span class="stat-chip stat-working">◑ <span class="stat-count">${working}</span> working</span>` : '') +
+      (pause         ? `<span class="stat-chip stat-pause">⏸ <span class="stat-count">${pause}</span> paused</span>` : '') +
+      (pending       ? `<span class="stat-chip stat-pending">⏳ <span class="stat-count">${pending}</span> pending</span>` : '') +
+      (hold          ? `<span class="stat-chip stat-hold">⏸ <span class="stat-count">${hold}</span> hold</span>` : '') +
+      (clarification ? `<span class="stat-chip stat-clarification">? <span class="stat-count">${clarification}</span> clarification</span>` : '') +
+      (neutral       ? `<span class="stat-chip stat-neutral">○ <span class="stat-count">${neutral}</span> not touched</span>` : '') +
+      (totalDurationMs > 0 ? `<span class="stat-chip stat-duration">⏱ ${formatDuration(totalDurationMs)}</span>` : '');
+  }
+
+  function updateAllLines() {
+    normalizeEmptyDivs();
+    let counter = 0;
+    const now = Date.now();
+    Array.from(editor.children).forEach(div => {
+      const type = classifyLine(div);
+      div.classList.remove(
+        "section-header", "separator", "numbered", "indented",
+        "status-pending", "status-done", "status-working", "status-pause",
+        "status-hold", "status-clarification"
+      );
+      div.removeAttribute("data-number");
+      div.removeAttribute("data-elapsed");
+      div.removeAttribute("data-duration");
+      div.removeAttribute("data-paused-dur");
+      div.classList.add(type);
+      if (type === "section-header") {
+        counter = 0;
+      } else if (type === "numbered") {
+        counter++;
+        div.dataset.number = String(counter);
+        // Status highlighting only for numbered list items
+        const status = detectStatus(getLineText(div));
+        if (status) div.classList.add(status);
+        // Duration / elapsed display (accumulated includes paused time)
+        const acc = Number(div.dataset.accumulated || 0);
+        if (status === "status-working" && div.dataset.workingAt) {
+          div.dataset.elapsed = formatDuration(acc + now - Number(div.dataset.workingAt));
+        }
+        if (status === "status-pause" && acc > 0) {
+          div.dataset.pausedDur = formatDuration(acc);
+        }
+        if (status === "status-done" && div.dataset.doneAt) {
+          const workSpan = div.dataset.workingAt ? Number(div.dataset.doneAt) - Number(div.dataset.workingAt) : 0;
+          div.dataset.duration = formatDuration(acc + workSpan);
+        }
+      }
+    });
+    updateStats();
+  }
+
+  // ── Key handlers ────────────────────────────────────────────────
+  function handleEnter(event) {
+    const cur = getCursorDiv();
+    if (!cur || !cur.classList.contains("section-header")) return;
+    event.preventDefault();
+    const newLine = document.createElement("div");
+    newLine.dataset.indent = "0";
+    const sel = window.getSelection();
+    const atStart = sel && sel.rangeCount > 0 && sel.getRangeAt(0).startOffset === 0;
+    if (atStart) {
+      cur.before(newLine);  // insert above → header moves down
+    } else {
+      cur.after(newLine);   // insert below → new line after header
+    }
+    updateAllLines();
+    setCursorAtStart(newLine);
+  }
+
+  function handleTab(event) {
+    event.preventDefault();
+    const cur = getCursorDiv();
+    if (!cur) return;
+    if (cur.classList.contains("section-header") ||
+        cur.classList.contains("separator")) return;
+    cur.dataset.indent = event.shiftKey ? "0" : "1";
+    updateAllLines();
+  }
+
+  // Ctrl+Shift+D → toggle -done   Ctrl+Shift+P → toggle -pending   Ctrl+Shift+W → toggle -working
+  const STATUSES = ['done', 'pending', 'working', 'pause', 'hold', 'clarification'];
+
+  function applyLineStatus(status) {
+    const cur = getCursorDiv();
+    if (!cur) return;
+    const text   = getLineText(cur);
+    const suffix = ` -${status}`;
+    // Strip any existing status suffix before applying the new one
+    let base = text;
+    for (const s of STATUSES) {
+      const other = ` -${s}`;
+      if (base.trimEnd().endsWith(other)) {
+        base = base.trimEnd().slice(0, -other.length);
+        break;
+      }
+    }
+    if (text.trimEnd().endsWith(suffix)) {
+      cur.textContent = base;  // toggle off if same status
+    } else {
+      cur.textContent = base + suffix;
+      // Timestamp tracking
+      const now = Date.now();
+      if (status === 'working') {
+        // Resume: keep accumulated, start new working span
+        cur.dataset.workingAt = String(now);
+        delete cur.dataset.doneAt;
+        delete cur.dataset.duration;
+        delete cur.dataset.elapsed;
+        delete cur.dataset.pausedDur;
+      } else if (status === 'pause') {
+        // Pause: accumulate elapsed working time, clear workingAt
+        const acc = Number(cur.dataset.accumulated || 0);
+        if (cur.dataset.workingAt) {
+          cur.dataset.accumulated = String(acc + now - Number(cur.dataset.workingAt));
+          delete cur.dataset.workingAt;
+        }
+        delete cur.dataset.elapsed;
+      } else if (status === 'done') {
+        // Done: accumulate final working span
+        const acc = Number(cur.dataset.accumulated || 0);
+        if (cur.dataset.workingAt) {
+          cur.dataset.accumulated = String(acc + now - Number(cur.dataset.workingAt));
+        }
+        if (!cur.dataset.workingAt && acc === 0) {
+          cur.dataset.workingAt = String(now);
+        }
+        cur.dataset.doneAt = String(now);
+      }
+    }
+    updateAllLines();
+    setCursorAtEnd(cur);
+    scheduleSave();
+  }
+
+  editor.addEventListener("keydown", function(event) {
+    if (event.key === "Enter") handleEnter(event);
+    else if (event.key === "Tab") handleTab(event);
+    else if (event.ctrlKey && event.shiftKey && event.key === "D") {
+      event.preventDefault();
+      applyLineStatus('done');
+    } else if (event.ctrlKey && event.shiftKey && event.key === "P") {
+      event.preventDefault();
+      applyLineStatus('pending');
+    } else if (event.ctrlKey && event.shiftKey && event.key === "G") {
+      event.preventDefault();
+      applyLineStatus('working');
+    } else if (event.ctrlKey && event.shiftKey && event.key === "U") {
+      event.preventDefault();
+      applyLineStatus('pause');
+    } else if (event.ctrlKey && event.shiftKey && event.key === "H") {
+      event.preventDefault();
+      applyLineStatus('hold');
+    } else if (event.ctrlKey && event.shiftKey && event.key === "C") {
+      event.preventDefault();
+      applyLineStatus('clarification');
+    } else if (event.ctrlKey && event.shiftKey && event.key === "R") {
+      event.preventDefault();
+      refreshBtn.click();
+    }
+  });
+
+  editor.addEventListener("input", function() {
+    updateAllLines();
+    scheduleSave();
+  });
+
+  editor.addEventListener("paste", function(event) {
+    event.preventDefault();
+    const text = event.clipboardData.getData("text/plain")
+      .replace(/\r\n/g, "\n")
+      .replace(/\r/g, "\n");
+    document.execCommand("insertText", false, text);
+  });
+
+  // Title: Enter moves focus to editor; any change triggers save
+  noteTitle.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      editor.focus();
+      const first = editor.querySelector("div");
+      if (first) setCursorAtStart(first);
+    }
+  });
+  noteTitle.addEventListener("input", scheduleSave);
+
+  // ── Serialize / Load ────────────────────────────────────────────
+  function serialize() {
+    return Array.from(editor.children).map(div => {
+      const text = getLineText(div);
+      if (div.classList.contains("section-header")) return text;
+      if (div.classList.contains("separator"))      return SEP;
+      // Append timestamp metadata for persistence
+      let meta = "";
+      if (div.dataset.workingAt)   meta += " {@w:" + div.dataset.workingAt + "}";
+      if (div.dataset.doneAt)      meta += " {@d:" + div.dataset.doneAt + "}";
+      if (div.dataset.accumulated && Number(div.dataset.accumulated) > 0)
+        meta += " {@a:" + div.dataset.accumulated + "}";
+      if (div.classList.contains("indented"))       return "\t" + text + meta;
+      return text + meta;
+    }).join("\n");
+  }
+
+  function load(content) {
+    editor.innerHTML = "";
+    const normalized = (content || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    const rawLines = normalized ? normalized.trimEnd().split("\n") : [""];
+    rawLines.forEach(raw => {
+      const div = document.createElement("div");
+      // Parse timestamp metadata {@w:...} {@d:...} {@a:...} (also legacy {@p:...})
+      const metaRe = /\s*\{@([wdpa]):(\d+)\}/g;
+      let m;
+      while ((m = metaRe.exec(raw)) !== null) {
+        if (m[1] === "w" || m[1] === "p") div.dataset.workingAt = m[2];
+        if (m[1] === "d") div.dataset.doneAt = m[2];
+        if (m[1] === "a") div.dataset.accumulated = m[2];
+      }
+      raw = raw.replace(/\s*\{@[wdpa]:\d+\}/g, "");
+      if (raw.startsWith("# ") || raw === "#") {
+        div.textContent = raw;
+      } else if (raw === SEP) {
+        div.textContent = SEP;
+      } else if (raw.startsWith("\t")) {
+        div.textContent = raw.slice(1);
+        div.dataset.indent = "1";
+      } else {
+        div.textContent = raw;
+        div.dataset.indent = "0";
+      }
+      editor.appendChild(div);
+    });
+    updateAllLines();
+  }
+
+  // ── Auto-save ───────────────────────────────────────────────────
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(doSave, 1000);
+  }
+
+  function showStatus(msg) {
+    clearTimeout(statusTimer);
+    statusBar.textContent = msg;
+    statusBar.classList.add("visible");
+    if (msg === "Saved") {
+      statusTimer = setTimeout(() => statusBar.classList.remove("visible"), 2000);
+    }
+  }
+
+  async function doSave() {
+    if (!currentNoteId) return;
+    const title   = noteTitle.textContent.trim() || "Untitled";
+    const content = serialize();
+    showStatus("Saving...");
+    try {
+      const result = await apiFetch(`/notes/api/${currentNoteId}/save/`, {
+        method: "POST",
+        body: JSON.stringify({ title, content }),
+      });
+      showStatus("Saved");
+      // Sync sidebar title live
+      const itemTitle = noteListEl.querySelector(
+        `[data-id="${currentNoteId}"] .note-item-title`
+      );
+      if (itemTitle) itemTitle.textContent = title;
+      // Refresh byline with updated_at / updated_by
+      if (result.updated_at && result.updated_by_name) {
+        noteByline.textContent =
+          currentBylineBase + `  ·  Updated ${fmtDate(result.updated_at)} by ${result.updated_by_name}`;
+        const itemMeta = noteListEl.querySelector(`[data-id="${currentNoteId}"] .note-item-meta`);
+        if (itemMeta) itemMeta.textContent = `Updated ${fmtDate(result.updated_at)} · by ${result.updated_by_name}`;
+      }
+    } catch {
+      showStatus("Error saving");
+    }
+  }
+
+  // ── Init ────────────────────────────────────────────────────────
+  document.getElementById("new-note-btn").addEventListener("click", createNote);
+
+  // ── Dark mode ────────────────────────────────────────────────────
+  function applyTheme(dark) {
+    document.body.classList.toggle("dark", dark);
+    darkBtn.textContent = dark ? "☀" : "☾";
+    darkBtn.title = dark ? "Switch to light mode" : "Switch to dark mode";
+  }
+  applyTheme(localStorage.getItem("notesDark") === "1");
+  darkBtn.addEventListener("click", function () {
+    const dark = !document.body.classList.contains("dark");
+    localStorage.setItem("notesDark", dark ? "1" : "0");
+    applyTheme(dark);
+  });
+
+  // ── Sidebar collapse toggle ─────────────────────────────────────
+  const sidebarEl = document.getElementById("sidebar");
+  const sidebarToggle = document.getElementById("sidebar-toggle");
+  function applySidebarState(collapsed) {
+    sidebarEl.classList.toggle("collapsed", collapsed);
+    sidebarToggle.textContent = collapsed ? "▶" : "◀";
+    sidebarToggle.title = collapsed ? "Show sidebar" : "Hide sidebar";
+  }
+  applySidebarState(localStorage.getItem("notesSidebarCollapsed") === "1");
+  sidebarToggle.addEventListener("click", function () {
+    const collapsed = !sidebarEl.classList.contains("collapsed");
+    localStorage.setItem("notesSidebarCollapsed", collapsed ? "1" : "0");
+    applySidebarState(collapsed);
+  });
+
+  helpBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    helpPopup.classList.toggle("open");
+  });
+  document.addEventListener("click", function () {
+    helpPopup.classList.remove("open");
+  });
+  helpPopup.addEventListener("click", function (e) {
+    e.stopPropagation(); // keep popup open when clicking inside it
+  });
+
+  statusBtn.addEventListener("click", async function () {
+    if (!currentNoteId || !currentIsOwner) return;
+    const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(currentStatus) + 1) % STATUS_CYCLE.length];
+    try {
+      await apiFetch(`/notes/api/${currentNoteId}/save/`, {
+        method: "POST",
+        body: JSON.stringify({ status: next }),
+      });
+      updateStatusBtn(next);
+      // Sync sidebar stripe
+      const item = noteListEl.querySelector(`[data-id="${currentNoteId}"]`);
+      if (item) {
+        item.classList.remove(...Object.values(STATUS_CLASS));
+        item.classList.add(STATUS_CLASS[next]);
+        const iconEl = item.querySelector(".note-status-icon");
+        if (iconEl) iconEl.textContent = STATUS_ICON[next] || '○';
+      }
+      showStatus("Saved");
+    } catch {
+      showStatus("Error saving");
+    }
+  });
+
+  deleteBtn.addEventListener("click", async function () {
+    if (!currentNoteId || !currentIsOwner) return;
+    if (!confirm("Delete this note? This cannot be undone.")) return;
+    const idToDelete = currentNoteId;
+    try {
+      await apiFetch(`/notes/api/${idToDelete}/delete/`, { method: "POST" });
+      currentNoteId = null;
+      // Refresh sidebar and open next available note (or create one)
+      const notes = await loadNoteList();
+      const remaining = notes.filter(n => n.id !== idToDelete);
+      if (remaining.length > 0) {
+        await openNote(remaining[0].id);
+      } else {
+        const created = await apiFetch("/notes/api/create/", {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+        await loadNoteList();
+        await openNote(created.id);
+      }
+    } catch {
+      showStatus("Error deleting note");
+    }
+  });
+
+  refreshBtn.addEventListener("click", function () {
+    // Use textContent (not innerText) to avoid Chrome including CSS ::before numbers.
+    // Split each child div's textContent by "\n" to handle paste-created embedded newlines.
+    const lines = [];
+    Array.from(editor.children).forEach(div => {
+      (div.textContent || "")
+        .replace(/\r\n/g, "\n").replace(/\r/g, "\n")
+        .split("\n").forEach(line => lines.push(line));
+    });
+    load(lines.join("\n"));
+    removeEmptyLines();
+    updateAllLines(); // re-number after empty lines removed
+    scheduleSave();
+    showStatus("Formatting refreshed");
+  });
+
+  visibilityBtn.addEventListener("click", async function () {
+    if (!currentNoteId || !currentIsOwner) return;
+    const newVis = currentVisibility === 'private' ? 'public' : 'private';
+    try {
+      const result = await apiFetch(`/notes/api/${currentNoteId}/save/`, {
+        method: "POST",
+        body: JSON.stringify({ visibility: newVis }),
+      });
+      updateVisibilityBtn(newVis);
+      // Sync sidebar badge
+      const badge = noteListEl.querySelector(`[data-id="${currentNoteId}"] .note-vis-badge`);
+      if (badge) badge.textContent = newVis === 'public' ? '🌐' : '🔒';
+      // Refresh byline
+      if (result.updated_at && result.updated_by_name) {
+        noteByline.textContent =
+          currentBylineBase + `  ·  Updated ${fmtDate(result.updated_at)} by ${result.updated_by_name}`;
+        const itemMeta = noteListEl.querySelector(`[data-id="${currentNoteId}"] .note-item-meta`);
+        if (itemMeta) itemMeta.textContent = `Updated ${fmtDate(result.updated_at)} · by ${result.updated_by_name}`;
+      }
+      showStatus("Saved");
+    } catch {
+      showStatus("Error saving");
+    }
+  });
+
+  async function initEditor() {
+    try {
+      let notes = await loadNoteList();
+      if (notes.length === 0) {
+        const created = await apiFetch("/notes/api/create/", {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+        notes = await loadNoteList();
+        await openNote(created.id);
+      } else {
+        await openNote(notes[0].id);
+      }
+    } catch (e) {
+      console.error("Failed to init editor:", e);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", initEditor);
+</script>
+</body>
+</html>
