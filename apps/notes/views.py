@@ -1,12 +1,16 @@
 import json
+import re
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Note
+
+_META_RE = re.compile(r'\{@([wdpa]):(\d+)\}')
 
 
 @login_required
@@ -21,11 +25,27 @@ def note_list(request):
         Note.objects.filter(
             Q(user=request.user) | Q(visibility=Note.Visibility.PUBLIC)
         ).distinct().values(
-            "id", "title", "created_at", "updated_at", "visibility", "status", "user_id",
+            "id", "title", "content", "created_at", "updated_at", "visibility", "status", "user_id",
             "updated_by__first_name", "updated_by__last_name", "updated_by__username",
         )
     )
+    now_ms = int(timezone.now().timestamp() * 1000)
     for n in notes:
+        # Compute total duration from embedded metadata
+        total_ms = 0
+        content = n.pop("content", "") or ""
+        for line in content.split("\n"):
+            markers = {m[0]: int(m[1]) for m in _META_RE.findall(line)}
+            w = markers.get("w") or markers.get("p")  # legacy p
+            d = markers.get("d")
+            a = markers.get("a", 0)
+            if d and w:
+                total_ms += a + (d - w)
+            elif w and not d:
+                total_ms += a + (now_ms - w)
+            elif a:
+                total_ms += a
+        n["total_duration_ms"] = total_ms
         n["created_at"] = n["created_at"].isoformat()
         n["updated_at"] = n["updated_at"].isoformat()
         n["is_owner"]   = (n["user_id"] == request.user.id)

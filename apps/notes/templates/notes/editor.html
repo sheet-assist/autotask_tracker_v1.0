@@ -105,6 +105,25 @@
     }
     #new-note-btn:hover { background: #bdd0ff; }
 
+    #sidebar-search {
+      padding: 8px 16px;
+      flex-shrink: 0;
+    }
+    #sidebar-search input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 10px;
+      border: 1px solid #d0deff;
+      border-radius: 6px;
+      font-size: 0.82em;
+      background: #f0f4ff;
+      color: #14213d;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    #sidebar-search input::placeholder { color: #8899bb; }
+    #sidebar-search input:focus { border-color: #6e8efb; }
+
     #note-list {
       flex: 1;
       overflow-y: auto;
@@ -482,6 +501,8 @@
       top: calc(100% + 8px);
       right: 0;
       width: 300px;
+      max-height: 70vh;
+      overflow-y: auto;
       background: #fff;
       border: 1px solid #d0deff;
       border-radius: 10px;
@@ -492,6 +513,19 @@
       color: #14213d;
     }
     #help-popup.open { display: block; }
+    #help-close {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      background: none;
+      border: none;
+      font-size: 1.3em;
+      color: #8899bb;
+      cursor: pointer;
+      padding: 0 4px;
+      line-height: 1;
+    }
+    #help-close:hover { color: #14213d; }
     #note-meta { position: relative; }
 
     .help-section-title {
@@ -582,6 +616,13 @@
     }
     body.dark #dark-btn:hover,
     body.dark #new-note-btn:hover { background: #2a3860; }
+    body.dark #sidebar-search input {
+      background: #141a2e;
+      border-color: #1e2640;
+      color: #dde8ff;
+    }
+    body.dark #sidebar-search input::placeholder { color: #4a5a80; }
+    body.dark #sidebar-search input:focus { border-color: #6e8efb; }
     body.dark .note-item {
       border-bottom-color: #1a2035;
     }
@@ -629,6 +670,8 @@
       border-color: #1e2640;
       color: #dde8ff;
     }
+    body.dark #help-close { color: #4a5a80; }
+    body.dark #help-close:hover { color: #dde8ff; }
     body.dark .help-section-title { color: #4a5a80; }
     body.dark .help-desc          { color: #8899bb; }
     body.dark .help-row           { border-bottom-color: #1a2035; }
@@ -708,6 +751,15 @@
         width: auto;
         max-height: 60vh;
         overflow-y: auto;
+        padding: 14px 14px;
+        font-size: 0.75em;
+      }
+      .help-row {
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .help-keys {
+        flex-wrap: wrap;
       }
 
       #status-bar { bottom: 8px; right: 10px; font-size: 10px; }
@@ -726,7 +778,20 @@
       #editor > div.indented { padding-left: 36px; }
 
       .sidebar-top { padding: 14px 10px 10px; }
+      #sidebar-search { padding: 6px 10px; }
       .note-item   { padding: 10px 10px; }
+
+      #help-popup {
+        bottom: 6px;
+        left: 6px;
+        right: 6px;
+        padding: 10px 10px;
+        font-size: 0.7em;
+        max-height: 55vh;
+      }
+      .help-section-title { font-size: 0.68em; margin: 8px 0 3px; }
+      .help-row { padding: 2px 0; }
+      kbd { font-size: 0.8em; padding: 1px 4px; }
     }
   </style>
 </head>
@@ -743,6 +808,7 @@
         <button id="new-note-btn" title="New note">+</button>
       </div>
     </div>
+    <div id="sidebar-search"><input type="text" placeholder="Search notes…" id="search-input"></div>
     <div id="note-list"></div>
   </aside>
   <button id="sidebar-toggle" title="Toggle sidebar">◀</button>
@@ -763,6 +829,7 @@
       </div>
       <div id="note-stats"></div>
       <div id="help-popup">
+        <button id="help-close" title="Close help">&times;</button>
         <div class="help-section-title">Keyboard Shortcuts</div>
         <div class="help-row"><span class="help-desc">Mark done</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd></span></div>
         <div class="help-row"><span class="help-desc">Mark pending</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></span></div>
@@ -786,6 +853,15 @@
         <div class="help-row"><span class="help-desc">Separator</span><span class="help-keys" style="font-size:0.75em;color:#8899bb">----…</span></div>
         <div class="help-row"><span class="help-desc">Numbered list</span><span style="color:#8899bb;font-size:0.85em">auto-numbered</span></div>
         <div class="help-row"><span class="help-desc">Indented note</span><span class="help-keys"><kbd>Tab</kbd> to indent</span></div>
+
+        <div class="help-section-title">Time Tracking</div>
+        <div class="help-row"><span class="help-desc" style="line-height:1.5">
+          <strong>1.</strong> Mark a line <kbd>working</kbd> to start the timer.<br>
+          <strong>2.</strong> Use <kbd>pause</kbd> to take a break — the timer freezes and accumulated time is saved.<br>
+          <strong>3.</strong> Mark <kbd>working</kbd> again to resume — the timer continues from where it left off.<br>
+          <strong>4.</strong> Mark <kbd>done</kbd> to stop the timer and record the final duration.<br>
+          Duration is displayed at the end of each line and totalled in the stats bar at the top. Each note's total duration also appears in the sidebar.
+        </span></div>
 
         <div class="help-section-title">Other</div>
         <div class="help-row"><span class="help-desc">Reformat (re-apply formatting)</span><span class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>R</kbd></span></div>
@@ -826,6 +902,7 @@
   let currentVisibility = 'private';
   let currentStatus     = 'pending';
   let currentBylineBase = '';
+  let cachedNotes       = [];
 
   const STATUS_CYCLE = ['pending', 'working', 'completed'];
   const STATUS_LABEL = { pending: '● Pending', working: '● Working', completed: '● Completed' };
@@ -904,9 +981,10 @@
       item.className = "note-item" + (n.id === currentNoteId ? " active" : "") + (statusCls ? " " + statusCls : "");
       item.dataset.id = n.id;
       const visBadge = n.visibility === 'public' ? '🌐' : '🔒';
-      const metaText = n.updated_by_name
+      let metaText = n.updated_by_name
         ? `Updated ${fmtDate(n.updated_at)} · by ${n.updated_by_name}`
         : `Updated ${fmtDate(n.updated_at)}`;
+      if (n.total_duration_ms > 0) metaText += ` · ⏱ ${formatDuration(n.total_duration_ms)}`;
       const icon = STATUS_ICON[n.status] || '○';
       item.innerHTML =
         `<div class="note-item-title"><span class="note-status-icon">${icon}</span>${escHtml(n.title || "Untitled")} <span class="note-vis-badge">${visBadge}</span></div>` +
@@ -925,8 +1003,16 @@
   // ── Note operations ─────────────────────────────────────────────
   async function loadNoteList() {
     const data = await apiFetch("/notes/api/list/");
-    renderNoteList(data.notes);
+    cachedNotes = data.notes;
+    filterAndRenderNotes();
     return data.notes;
+  }
+
+  function filterAndRenderNotes() {
+    const q = (document.getElementById("search-input").value || "").trim().toLowerCase();
+    if (!q) { renderNoteList(cachedNotes); return; }
+    const filtered = cachedNotes.filter(n => (n.title || "").toLowerCase().includes(q));
+    renderNoteList(filtered);
   }
 
   async function openNote(id) {
@@ -1354,6 +1440,7 @@
 
   // ── Init ────────────────────────────────────────────────────────
   document.getElementById("new-note-btn").addEventListener("click", createNote);
+  document.getElementById("search-input").addEventListener("input", filterAndRenderNotes);
 
   // ── Dark mode ────────────────────────────────────────────────────
   function applyTheme(dark) {
@@ -1392,6 +1479,9 @@
   });
   helpPopup.addEventListener("click", function (e) {
     e.stopPropagation(); // keep popup open when clicking inside it
+  });
+  document.getElementById("help-close").addEventListener("click", function () {
+    helpPopup.classList.remove("open");
   });
 
   statusBtn.addEventListener("click", async function () {
